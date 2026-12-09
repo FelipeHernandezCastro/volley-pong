@@ -158,6 +158,28 @@ dialog::backdrop { background: #10231cb0; }
   .progress-line { gap: 6px; }
   progress { width: 92px; }
 }
+.performance-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.performance-header p { color: var(--muted); margin-top: 4px; font-size: .875rem; }
+.performance-key { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-bottom: 14px; color: var(--muted); font-size: .875rem; }
+.performance-key span, .record-key span { display: inline-flex; align-items: center; gap: 5px; }
+.performance-key svg { width: 21px; height: 12px; }
+.performance-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.chart-plot { padding: 0 10px 8px; overflow-x: auto; }
+.chart-plot svg { width: 100%; display: block; font-family: inherit; font-variant-numeric: tabular-nums; }
+.chart-plot text { fill: var(--muted); font-size: 14px; }
+.chart-plot .chart-day { fill: var(--ink); font-weight: 720; }
+.chart-plot .chart-grid { stroke: var(--line); }
+.chart-plot .chart-zero { stroke: #8ba093; stroke-width: 1.5; }
+.record-key { display: flex; gap: 14px; padding: 0 20px 6px; color: var(--muted); font-size: .875rem; }
+.record-key i { width: 10px; height: 10px; border-radius: 2px; }
+.record-win { background: #2d7554; fill: #2d7554; }
+.record-loss { background: #a64b56; fill: #a64b56; }
+.performance-data { margin-top: 14px; }
+.performance-data summary { padding: 14px 20px; font-weight: 750; cursor: pointer; }
+.performance-data .table-scroll { max-height: 390px; }
+.performance-data thead { position: sticky; top: 0; }
+.performance-data th, .performance-data td { white-space: nowrap; }
+@media (max-width: 740px) { .performance-grid { grid-template-columns: minmax(0,1fr); } }
 </style>
 </head>
 <body>
@@ -189,6 +211,7 @@ dialog::backdrop { background: #10231cb0; }
       <a href="#standings" data-view="standings">Standings</a>
       <a href="#schedule" data-view="schedule">Schedule</a>
       <a href="#pairs" data-view="pairs">Team stats</a>
+      <a href="#performance" data-view="performance">Performance</a>
       <button id="addScore" class="button accent" type="button" hidden>Record a score</button>
     </nav>
     <p id="dataStatus" class="notice" role="status" hidden></p>
@@ -221,6 +244,36 @@ dialog::backdrop { background: #10231cb0; }
     <section id="pairs" class="panel" aria-labelledby="pairTitle" hidden>
       <div class="panel-title"><h2 id="pairTitle">Team stats</h2><p>Record with each partner</p></div>
       <div class="table-scroll" id="pairTable"></div>
+    </section>
+    <section id="performance" aria-labelledby="performanceTitle" hidden>
+      <div class="performance-header">
+        <div><h2 id="performanceTitle">Performance by day</h2><p>Daily results for each player</p></div>
+        <label class="player-select">Player <select id="performancePlayer"><option value="">All players</option></select></label>
+      </div>
+      <div id="performanceKey" class="performance-key" aria-label="Player chart legend"></div>
+      <div class="performance-grid">
+        <article class="panel">
+          <div class="panel-title"><h2>Point difference</h2><p>Points scored minus points conceded that day</p></div>
+          <div class="chart-plot" id="pointChart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-title"><h2>Wins and losses</h2><p>Wins above zero, losses below</p></div>
+          <div class="record-key"><span><i class="record-win"></i>Wins</span><span><i class="record-loss"></i>Losses</span></div>
+          <div class="chart-plot" id="recordChart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-title"><h2>Win rate</h2><p>Wins as a share of matches played that day</p></div>
+          <div class="chart-plot" id="rateChart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-title"><h2>Average point margin</h2><p>Point difference per match that day</p></div>
+          <div class="chart-plot" id="marginChart"></div>
+        </article>
+      </div>
+      <details class="panel performance-data">
+        <summary>Daily stats table</summary>
+        <div id="performanceTable" class="table-scroll"></div>
+      </details>
     </section>
     <dialog id="scoreDialog">
       <form id="scoreForm">
@@ -350,11 +403,7 @@ function playerRecords() {
     const pair = pairs.get(key);
     pair.for += scored;
     pair.against += conceded;
-    const result = scored > conceded ? "wins" : "losses";
-    for (const row of [pair, ...members.map(id => individuals[id])]) {
-      row[result]++;
-      row.points += scored - conceded;
-    }
+    for (const row of [pair, ...members.map(id => individuals[id])]) addPlayerResult(row, scored, conceded);
   }
 
   for (const fixture of fixtures) {
@@ -440,6 +489,143 @@ function schedule() {
   }).join("") || '<p class="empty">No matches match these filters.</p>';
 }
 
+const chartStyles = [
+  { color: "#226047", dash: "" }, { color: "#2363a0", dash: "7 3" },
+  { color: "#8c377c", dash: "3 3" }, { color: "#9b5018", dash: "9 3 2 3" },
+  { color: "#a73554", dash: "2 2" }, { color: "#536170", dash: "11 4" },
+];
+
+function addPlayerResult(row, scored, conceded) {
+  row[scored > conceded ? "wins" : "losses"]++;
+  row.points += scored - conceded;
+}
+
+function dailyPlayerStats() {
+  const daily = new Map(matchDays.map(day => [day.day, players.map(() => ({ wins: 0, losses: 0, points: 0 }))]));
+  for (const fixture of fixtures) {
+    const score = record(fixture.id).score;
+    const day = dayByFixture.get(fixture.id);
+    if (!score || !day) continue;
+    const rows = daily.get(day.day);
+    for (const id of fixture.a) addPlayerResult(rows[id], score[0], score[1]);
+    for (const id of fixture.b) addPlayerResult(rows[id], score[1], score[0]);
+  }
+  return matchDays.map(day => ({
+    ...day,
+    rows: daily.get(day.day).map((row, id) => ({ ...row, id, played: row.wins + row.losses })),
+  })).filter(day => day.rows.some(row => row.played));
+}
+
+const signedPoints = value => (value > 0 ? "+" : "") + String(value).replace("-", "−");
+const percentage = value => `${Math.round(value)}%`;
+
+function chartLayout(days, ticks, format, width = 440) {
+  const left = 48, right = width - 17, top = 17, bottom = 162;
+  const band = (right - left) / days.length;
+  const first = ticks[0], last = ticks[ticks.length - 1];
+  const x = index => left + (index + .5) * band;
+  const y = value => bottom - (value - first) / (last - first) * (bottom - top);
+  const grid = ticks.map(value => `<line x1="${left}" y1="${y(value)}" x2="${right}" y2="${y(value)}" class="${value === 0 ? "chart-zero" : "chart-grid"}" />
+    <text x="${left - 6}" y="${y(value) + 5}" text-anchor="end">${format(value)}</text>`).join("");
+  const dates = days.map((day, index) => `<text x="${x(index)}" y="208" class="chart-day" text-anchor="middle">Day ${day.day}</text>
+    <text x="${x(index)}" y="226" text-anchor="middle">${dateFormat.format(new Date(day.date))}</text>`).join("");
+  const svg = (name, series) => `<svg viewBox="0 0 ${width} 235" style="min-width:${Math.max(310, width - 115)}px" role="img" aria-label="${name}">
+    ${grid}${dates}${series}</svg>`;
+  return { x, y, band, svg };
+}
+
+function lineChart(days, ids, name, valueOf, format, fixedTicks) {
+  const values = days.flatMap(day => ids.map(id => day.rows[id]).filter(row => row.played).map(valueOf));
+  const magnitude = Math.max(0, ...values.map(Math.abs));
+  const step = Math.max(1, Math.ceil(magnitude / 2));
+  const ticks = fixedTicks ?? [-2 * step, -step, 0, step, 2 * step];
+  const { x, y, svg } = chartLayout(days, ticks, format, Math.max(440, days.length * 86 + 65));
+
+  const lines = ids.map(id => {
+    const { color, dash } = chartStyles[id];
+    let path = "";
+    let gap = true;
+    const dots = days.map((day, index) => {
+      const row = day.rows[id];
+      if (!row.played) {
+        gap = true;
+        return "";
+      }
+      const value = valueOf(row);
+      const cx = x(index), cy = y(value);
+      path += `${gap ? "M" : "L"} ${cx} ${cy} `;
+      gap = false;
+      return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${color}" stroke="white" stroke-width="1.4">
+        <title>${playerName(id)}, ${dayLabel(day)}: ${format(value)}</title></circle>`;
+    }).join("");
+    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.8" stroke-dasharray="${dash}" stroke-linecap="round" />${dots}`;
+  }).join("");
+  return svg(name, lines);
+}
+
+function winLossChart(days, ids) {
+  const counts = days.flatMap(day => ids.flatMap(id => [day.rows[id].wins, day.rows[id].losses]));
+  const step = Math.max(1, Math.ceil(Math.max(...counts) / 2));
+  const ticks = [-2 * step, -step, 0, step, 2 * step];
+  const width = Math.max(440, days.length * Math.max(82, 23 * ids.length) + 65);
+  const { x, y, band, svg } = chartLayout(days, ticks, value => Math.abs(value), width);
+  const spacing = Math.min(42, band * .85 / ids.length);
+  const barWidth = Math.min(19, spacing * .65);
+  const bars = days.map((day, dayIndex) => ids.map((id, index) => {
+    const row = day.rows[id];
+    const center = x(dayIndex) + (index - (ids.length - 1) / 2) * spacing;
+    const name = playerName(id);
+    const mark = (value, count, result, label) => count ? `
+      <rect x="${center - barWidth / 2}" y="${Math.min(y(0), y(value))}" width="${barWidth}" height="${Math.abs(y(value) - y(0))}" class="${result}" rx="2">
+        <title>${name}, ${dayLabel(day)}: ${count} ${label}</title></rect>` : "";
+    return mark(row.wins, row.wins, "record-win", "wins")
+      + mark(-row.losses, row.losses, "record-loss", "losses")
+      + (ids.length > 1 ? `<text x="${center}" y="182" text-anchor="middle">${name.slice(0, 3)}</text>` : "");
+  }).join("")).join("");
+  return svg("Wins above zero and losses below zero, by player and day", bars);
+}
+
+function dailyStatsTable(days, ids) {
+  const rows = days.map(day => ids.map(id => {
+    const { played, wins, losses, points } = day.rows[id];
+    return `<tr><th scope="row">${dayLabel(day)}</th><td class="left">${playerName(id)}</td>
+      <td>${played}</td><td>${wins}</td><td>${losses}</td>${pointDifference(points)}
+      <td>${played ? percentage(100 * wins / played) : "—"}</td>
+      <td>${played ? signedPoints(Number((points / played).toFixed(1))) : "—"}</td></tr>`;
+  }).join("")).join("");
+  return `<table aria-label="Daily performance by player"><thead><tr>
+    <th class="left" scope="col">Day</th><th class="left" scope="col">Player</th>
+    <th scope="col">Played</th><th scope="col">Wins</th><th scope="col">Losses</th>
+    <th scope="col">Point diff.</th><th scope="col">Win rate</th><th scope="col">Avg. margin</th>
+    </tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderPerformance() {
+  const selection = $("performancePlayer").value;
+  const ids = selection === "" ? players.map((_, id) => id) : [Number(selection)];
+  const days = dailyPlayerStats();
+  const hasResults = days.some(day => ids.some(id => day.rows[id].played));
+  if (!hasResults) {
+    $("performanceKey").innerHTML = "";
+    for (const id of ["pointChart", "recordChart", "rateChart", "marginChart", "performanceTable"]) {
+      $(id).innerHTML = '<p class="empty">No dated results to display.</p>';
+    }
+    return;
+  }
+
+  $("performanceKey").innerHTML = ids.map(id => {
+    const { color, dash } = chartStyles[id];
+    return `<span><svg viewBox="0 0 21 12" aria-hidden="true">
+      <line x1="0" x2="21" y1="6" y2="6" stroke="${color}" stroke-width="2.8" stroke-dasharray="${dash}" />
+      <circle cx="10.5" cy="6" r="3" fill="${color}" /></svg>${playerName(id)}</span>`;
+  }).join("");
+  $("pointChart").innerHTML = lineChart(days, ids, "Daily point difference", row => row.points, signedPoints);
+  $("recordChart").innerHTML = winLossChart(days, ids);
+  $("rateChart").innerHTML = lineChart(days, ids, "Daily win rate", row => 100 * row.wins / row.played, percentage, [0, 25, 50, 75, 100]);
+  $("marginChart").innerHTML = lineChart(days, ids, "Average point margin per match", row => row.points / row.played, value => signedPoints(Number(value.toFixed(1))));
+  $("performanceTable").innerHTML = dailyStatsTable(days, ids);
+}
+
 function render() {
   const played = fixtures.filter(fixture => record(fixture.id).score);
   $("progress").value = played.length;
@@ -455,12 +641,14 @@ function render() {
   $("addScore").hidden = !canEdit;
   standings();
   schedule();
+  if (!$("performance").hidden) renderPerformance();
 }
 
 function showView() {
   const [section, matchFilter] = location.hash.slice(1).split("/");
-  const view = ["standings", "schedule", "pairs"].includes(section) ? section : "standings";
-  for (const panel of ["standings", "schedule", "pairs"]) $(panel).hidden = panel !== view;
+  const panels = ["standings", "schedule", "pairs", "performance"];
+  const view = panels.includes(section) ? section : "standings";
+  for (const panel of panels) $(panel).hidden = panel !== view;
   for (const link of document.querySelectorAll("[data-view]")) {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -469,6 +657,7 @@ function showView() {
     filter = ["remaining", "played"].includes(matchFilter) ? matchFilter : "all";
     schedule();
   }
+  if (view === "performance") renderPerformance();
 }
 
 function selectFixture() {
@@ -547,7 +736,10 @@ async function refresh() {
   }
 }
 
-$("playerFilter").insertAdjacentHTML("beforeend", players.map((name, id) => `<option value="${id}">${name}</option>`).join(""));
+const playerOptions = players.map((name, id) => `<option value="${id}">${name}</option>`).join("");
+$("playerFilter").insertAdjacentHTML("beforeend", playerOptions);
+$("performancePlayer").insertAdjacentHTML("beforeend", playerOptions);
+$("performancePlayer").addEventListener("change", renderPerformance);
 $("fixtureSelect").innerHTML = fixtures.map(fixture => `<option value="${fixture.id}">${fixture.id}. ${fixture.a.map(playerName).join(" &amp; ")} vs ${fixture.b.map(playerName).join(" &amp; ")}</option>`).join("");
 $("dayFilter").insertAdjacentHTML("beforeend", matchDays.map(entry => `<option value="${entry.date}">${dayLabel(entry)}</option>`).join(""));
 $("dayFilter").addEventListener("change", () => {
