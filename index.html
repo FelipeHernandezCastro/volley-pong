@@ -176,7 +176,7 @@ dialog::backdrop { background: #10231cb0; }
         <p>Six players. Rotating partners.</p>
         <div class="progress-line">
           <progress id="progress" max="45" value="12" aria-label="Matches completed"></progress>
-          <span id="progressText">12 of 45 matches played</span>
+          <span id="progressText">22 of 45 matches played</span>
         </div>
       </div>
       <div class="court" aria-hidden="true"><div class="court-lines"></div><div class="court-ball"></div></div>
@@ -251,8 +251,10 @@ const fixtures = [
 ].map((teams, index) => ({ id: index + 1, a: teams.slice(0, 2), b: teams.slice(2) }));
 
 const officialScores = {
-  4: [6, 11], 6: [1, 11], 7: [4, 11], 8: [6, 11], 17: [8, 11], 25: [4, 11],
-  28: [8, 11], 30: [7, 11], 32: [10, 12], 33: [12, 14], 34: [11, 9], 38: [11, 4],
+  1: [11, 6], 4: [6, 11], 6: [1, 11], 7: [4, 11], 8: [6, 11], 9: [8, 11],
+  14: [6, 11], 16: [14, 16], 17: [8, 11], 18: [7, 11], 19: [11, 6], 25: [4, 11],
+  26: [7, 11], 28: [8, 11], 30: [7, 11], 32: [10, 12], 33: [12, 14], 34: [11, 9],
+  37: [11, 9], 38: [11, 4], 43: [6, 11], 44: [17, 15],
 };
 
 function validScore(score) {
@@ -405,7 +407,6 @@ function schedule() {
     return `<div class="fixture">
       <span class="match-number">Match ${fixture.id}</span>${matchTeams(fixture, score)}
       ${canEdit ? `<button class="button secondary" type="button" data-edit="${fixture.id}" aria-label="${score ? "Edit" : "Score"} match ${fixture.id}">${score ? "Edit" : "Score"}</button>` : ""}
-      ${fixture.id === 9 && !score ? "<small>The sheet has a crossed-out mark and no complete score.</small>" : ""}
     </div>`;
   }).join("") || '<p class="empty">No matches match these filters.</p>';
 }
@@ -567,7 +568,7 @@ if (local) {
   loadLocalScores();
   $("storageNote").textContent = "Scores are saved in this browser.";
 } else if (!hosted) {
-  $("storageNote").textContent = "Scores from the 8 December tournament sheet.";
+  $("storageNote").textContent = "Scores from the 9 December tournament sheet.";
 }
 window.addEventListener("hashchange", showView);
 showView();
