@@ -904,15 +904,32 @@ if (hosted) {
 function setUpMusic() {
   const track = $("soundtrack");
   const button = $("musicToggle");
-  const reflectPlayback = () => {
+
+  function reflectPlayback() {
     button.textContent = track.paused ? "Play music" : "Pause music";
-  };
+  }
+
+  function stopWaitingForInteraction() {
+    document.removeEventListener("click", tryOnFirstInteraction, true);
+    document.removeEventListener("keydown", tryOnFirstInteraction, true);
+  }
+
+  function tryOnFirstInteraction(event) {
+    if (!event.isTrusted || button.contains(event.target)) return;
+    if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+    stopWaitingForInteraction();
+    if (track.paused) void track.play().catch(() => {});
+  }
 
   track.volume = 0.35;
-  track.addEventListener("play", reflectPlayback);
+  track.addEventListener("play", () => {
+    stopWaitingForInteraction();
+    reflectPlayback();
+  });
   track.addEventListener("pause", reflectPlayback);
   track.addEventListener("error", reflectPlayback);
   button.addEventListener("click", () => {
+    stopWaitingForInteraction();
     if (track.paused) {
       void track.play().catch(() => toast("Could not start the music."));
     } else {
@@ -922,7 +939,9 @@ function setUpMusic() {
   reflectPlayback();
   button.hidden = false;
 
-  // Browsers that require a user gesture leave the Play music button available.
+  // Keep the first in-page interaction available if audible autoplay is blocked.
+  document.addEventListener("click", tryOnFirstInteraction, true);
+  document.addEventListener("keydown", tryOnFirstInteraction, true);
   void track.play().catch(() => {});
 }
 
