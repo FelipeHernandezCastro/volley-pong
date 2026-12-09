@@ -87,22 +87,26 @@ tbody td { white-space: nowrap; }
 .results-panel #results { padding: 0 17px; }
 .result-mini { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .875rem; }
 .result-mini .team:last-child { text-align: right; }
+.result-mini .match-day { grid-column: 1 / -1; }
+.match-day { color: var(--green); font-size: .875rem; font-weight: 750; white-space: nowrap; }
 .team { min-width: 0; font-weight: 610; }
 .team span { display: block; }
 .winner { color: #205d39; font-weight: 790; }
 .score { display: inline-block; text-align: center; background: #e9f2e6; color: #254532; border-radius: 8px; padding: 5px 8px; white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
 .panel-link { display: block; padding: 12px 20px; color: var(--green); font-size: .875rem; font-weight: 750; text-underline-offset: 3px; }
 .schedule-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.schedule-selects { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .player-select { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: .875rem; font-weight: 650; }
 select, input { border: 1px solid #bdccbf; border-radius: 8px; padding: 8px 11px; background: var(--white); }
 select { appearance: none; padding-right: 35px; background-image: linear-gradient(45deg, transparent 50%, #526a59 50%), linear-gradient(135deg, #526a59 50%, transparent 50%); background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
 .filters { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 20px 15px; }
 .filters button { border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: .875rem; }
 .filters button[aria-pressed="true"] { color: #143624; background: #e6efe1; border-color: #bfd3bd; font-weight: 750; }
-.fixture { display: grid; grid-template-columns: 4.2rem minmax(0,1fr) 6.5rem minmax(0,1fr) minmax(0,5rem); align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.fixture { display: grid; grid-template-columns: 8.15rem minmax(0,1fr) 6.5rem minmax(0,1fr) minmax(0,5rem); align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); }
 .fixture .team { display: flex; gap: 0 11px; flex-wrap: wrap; }
 .fixture .team.right { justify-content: end; text-align: right; }
 .fixture .match-number, .fixture .pending { color: var(--muted); font-size: .875rem; }
+.match-meta { display: flex; flex-direction: column; gap: 2px; }
 .pending { text-align: center; font-weight: 650; }
 .fixture small { grid-column: 2 / -1; color: var(--muted); font-size: .8125rem; }
 .button { border: 1px solid transparent; border-radius: 8px; padding: 7px 13px; font-size: .875rem; font-weight: 740; }
@@ -141,7 +145,7 @@ dialog::backdrop { background: #10231cb0; }
   th:first-child, td:first-child { padding-inline-start: 12px; }
   th:last-child, td:last-child { padding-inline-end: 12px; }
   .fixture { grid-template-columns: minmax(0,1fr) 4.4rem minmax(0,1fr); gap: 6px; padding-inline: 13px; }
-  .fixture .match-number { grid-column: 1 / -1; }
+  .fixture .match-meta { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
   .fixture .team { display: block; font-size: .875rem; }
   .fixture .button { grid-column: 2 / -1; justify-self: end; }
   .fixture small { grid-column: 1 / -1; }
@@ -175,7 +179,7 @@ dialog::backdrop { background: #10231cb0; }
         <h1 id="title">Volley Pong</h1>
         <p>Six players. Rotating partners.</p>
         <div class="progress-line">
-          <progress id="progress" max="45" value="12" aria-label="Matches completed"></progress>
+          <progress id="progress" max="45" value="22" aria-label="Matches completed"></progress>
           <span id="progressText">22 of 45 matches played</span>
         </div>
       </div>
@@ -202,7 +206,10 @@ dialog::backdrop { background: #10231cb0; }
     <section id="schedule" class="panel" aria-labelledby="scheduleTitle" hidden>
       <div class="panel-title schedule-title">
         <div><h2 id="scheduleTitle">Match schedule</h2><p>In the order listed on the official sheet</p></div>
-        <label class="player-select">Player <select id="playerFilter"><option value="">All players</option></select></label>
+        <div class="schedule-selects">
+          <label class="player-select">Day <select id="dayFilter"><option value="">All days</option></select></label>
+          <label class="player-select">Player <select id="playerFilter"><option value="">All players</option></select></label>
+        </div>
       </div>
       <div class="filters" aria-label="Filter by match status">
         <button data-filter="all" type="button">All</button>
@@ -256,6 +263,22 @@ const officialScores = {
   26: [7, 11], 28: [8, 11], 30: [7, 11], 32: [10, 12], 33: [12, 14], 34: [11, 9],
   37: [11, 9], 38: [11, 4], 43: [6, 11], 44: [17, 15],
 };
+
+const matchDays = [
+  { date: "2026-12-08", fixtures: [4, 6, 7, 8, 17, 25, 28, 30, 32, 33, 34, 38] },
+  { date: "2026-12-09", fixtures: [1, 9, 14, 16, 18, 19, 26, 37, 43, 44] },
+].map((entry, index) => ({ ...entry, day: index + 1 }));
+const dayByFixture = new Map(matchDays.flatMap(entry => entry.fixtures.map(id => [id, entry])));
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function dayLabel({ day, date }) {
+  return `Day ${day} · ${dateFormat.format(new Date(date))}`;
+}
+
+function matchDate(id, score) {
+  const entry = dayByFixture.get(id);
+  return score && entry ? `<time class="match-day" datetime="${entry.date}">${dayLabel(entry)}</time>` : "";
+}
 
 function validScore(score) {
   return Array.isArray(score) && score.length === 2
@@ -392,8 +415,13 @@ function matchTeams(fixture, score) {
 }
 
 function schedule() {
-  const selected = $("playerFilter").value;
-  const rows = fixtures.filter(fixture => selected === "" || [...fixture.a, ...fixture.b].includes(Number(selected)));
+  const player = $("playerFilter").value;
+  const day = $("dayFilter").value;
+  const rows = fixtures.filter(fixture => {
+    const playerMatches = player === "" || [...fixture.a, ...fixture.b].includes(Number(player));
+    const dayMatches = day === "" || (record(fixture.id).score && dayByFixture.get(fixture.id)?.date === day);
+    return playerMatches && dayMatches;
+  });
   const played = rows.filter(fixture => record(fixture.id).score).length;
   const counts = { all: rows.length, played, remaining: rows.length - played };
   for (const button of document.querySelectorAll("[data-filter]")) {
@@ -405,7 +433,8 @@ function schedule() {
   $("scheduleList").innerHTML = visible.map(fixture => {
     const score = record(fixture.id).score;
     return `<div class="fixture">
-      <span class="match-number">Match ${fixture.id}</span>${matchTeams(fixture, score)}
+      <div class="match-meta"><span class="match-number">Match ${fixture.id}</span>${matchDate(fixture.id, score)}</div>
+      ${matchTeams(fixture, score)}
       ${canEdit ? `<button class="button secondary" type="button" data-edit="${fixture.id}" aria-label="${score ? "Edit" : "Score"} match ${fixture.id}">${score ? "Edit" : "Score"}</button>` : ""}
     </div>`;
   }).join("") || '<p class="empty">No matches match these filters.</p>';
@@ -415,7 +444,13 @@ function render() {
   const played = fixtures.filter(fixture => record(fixture.id).score);
   $("progress").value = played.length;
   $("progressText").textContent = `${played.length} of ${fixtures.length} matches played`;
-  $("results").innerHTML = played.slice(-4).map(fixture => `<div class="result-mini">${matchTeams(fixture, record(fixture.id).score)}</div>`)
+  $("results").innerHTML = played
+    .sort((a, b) => (dayByFixture.get(a.id)?.day ?? 0) - (dayByFixture.get(b.id)?.day ?? 0))
+    .slice(-4)
+    .map(fixture => {
+      const score = record(fixture.id).score;
+      return `<div class="result-mini">${matchDate(fixture.id, score)}${matchTeams(fixture, score)}</div>`;
+    })
     .join("") || '<p class="empty">No results recorded yet.</p>';
   $("addScore").hidden = !canEdit;
   standings();
@@ -514,6 +549,11 @@ async function refresh() {
 
 $("playerFilter").insertAdjacentHTML("beforeend", players.map((name, id) => `<option value="${id}">${name}</option>`).join(""));
 $("fixtureSelect").innerHTML = fixtures.map(fixture => `<option value="${fixture.id}">${fixture.id}. ${fixture.a.map(playerName).join(" &amp; ")} vs ${fixture.b.map(playerName).join(" &amp; ")}</option>`).join("");
+$("dayFilter").insertAdjacentHTML("beforeend", matchDays.map(entry => `<option value="${entry.date}">${dayLabel(entry)}</option>`).join(""));
+$("dayFilter").addEventListener("change", () => {
+  if ($("dayFilter").value !== "" && filter === "remaining") location.hash = "#schedule/played";
+  else schedule();
+});
 $("playerFilter").addEventListener("change", schedule);
 $("fixtureSelect").addEventListener("change", selectFixture);
 for (const button of document.querySelectorAll("[data-filter]")) {
@@ -568,7 +608,7 @@ if (local) {
   loadLocalScores();
   $("storageNote").textContent = "Scores are saved in this browser.";
 } else if (!hosted) {
-  $("storageNote").textContent = "Scores from the 9 December tournament sheet.";
+  $("storageNote").textContent = "Scores from the 8 and 9 December tournament sheets.";
 }
 window.addEventListener("hashchange", showView);
 showView();
