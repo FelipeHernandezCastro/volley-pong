@@ -199,6 +199,16 @@ dialog::backdrop { background: #10231cb0; }
   .upcoming-fixture .team { font-size: .875rem; }
   .upcoming-order { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; }
 }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 410px); gap: 26px; }
+.theme-music { position: relative; z-index: 1; min-width: 0; }
+.theme-music-header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; margin-bottom: 8px; }
+.theme-music-header h2 { font-size: 1rem; letter-spacing: 0; }
+.theme-music-header a { color: #e0eddf; font-size: .875rem; text-underline-offset: 3px; }
+.theme-music-header a:focus-visible { outline-color: var(--lime); }
+.theme-player { display: block; width: 100%; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: 9px; background: var(--forest); }
+@media (max-width: 740px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 17px; }
+}
 </style>
 </head>
 <body>
@@ -224,6 +234,16 @@ dialog::backdrop { background: #10231cb0; }
           <span id="progressText">22 of 45 matches played</span>
         </div>
       </div>
+      <section class="theme-music" aria-labelledby="themeTitle">
+        <div class="theme-music-header">
+          <h2 id="themeTitle">Theme music</h2>
+          <a href="https://www.youtube.com/watch?v=NC5rjpA_U-g" target="_blank" rel="noopener">Open on YouTube</a>
+        </div>
+        <iframe id="themePlayer" class="theme-player" title="Chilevisión Deportes theme music"
+          data-src="https://www.youtube-nocookie.com/embed/NC5rjpA_U-g?loop=1&amp;playlist=NC5rjpA_U-g&amp;playsinline=1"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </section>
       <div class="court" aria-hidden="true"><div class="court-lines"></div><div class="court-ball"></div></div>
     </section>
     <nav class="tabs" aria-label="Tournament views">
@@ -873,6 +893,32 @@ $("export").addEventListener("click", () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(href), 500);
 });
+
+function loadThemePlayer() {
+  const frame = $("themePlayer");
+  const video = new URL(frame.dataset.src);
+  if (!("IntersectionObserver" in window)) {
+    frame.src = video.href;
+    return;
+  }
+
+  let visible = false;
+  const startWhenVisible = () => {
+    if (!visible || document.hidden) return;
+    observer.disconnect();
+    document.removeEventListener("visibilitychange", startWhenVisible);
+    video.searchParams.set("autoplay", "1");
+    frame.src = video.href;
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= 0.51;
+    startWhenVisible();
+  }, { threshold: 0.51 });
+  document.addEventListener("visibilitychange", startWhenVisible);
+  observer.observe(frame);
+}
+
+loadThemePlayer();
 
 if (local) {
   loadLocalScores();
