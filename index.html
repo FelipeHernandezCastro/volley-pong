@@ -58,6 +58,7 @@ progress::-moz-progress-bar { background: var(--lime); }
 .tabs a[aria-current="page"] { color: var(--green); border-color: #39744d; }
 .tabs .button { margin-inline-start: auto; margin-block: 5px; }
 .standings-grid { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.standings-aside { display: grid; gap: 18px; min-width: 0; }
 .panel { background: var(--white); border: 1px solid var(--line); border-radius: 15px; min-width: 0; box-shadow: 0 4px 18px #12221e06; overflow: hidden; }
 .panel-title { padding: 19px 20px 14px; }
 h2 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.035em; }
@@ -249,11 +250,20 @@ dialog::backdrop { background: #10231cb0; }
         <div class="panel-title"><h2>Leaderboard</h2><p>Wins, then point difference and win rate</p></div>
         <div class="table-scroll" id="leaderboard"></div>
       </div>
-      <aside class="panel results-panel">
-        <div class="panel-title"><h2>Recorded results</h2><p>From the tournament schedule</p></div>
-        <div id="results"></div>
-        <a href="#schedule/played" class="panel-link">See all results</a>
-      </aside>
+      <div class="standings-aside">
+        <section class="panel" aria-labelledby="winProbabilitiesTitle">
+          <div class="panel-title"><h2 id="winProbabilitiesTitle">Tournament win probabilities</h2></div>
+          <table aria-labelledby="winProbabilitiesTitle">
+            <thead><tr><th class="left" scope="col">Player</th><th scope="col">Probability</th></tr></thead>
+            <tbody id="winProbabilities"></tbody>
+          </table>
+        </section>
+        <aside class="panel results-panel">
+          <div class="panel-title"><h2>Recorded results</h2><p>From the tournament schedule</p></div>
+          <div id="results"></div>
+          <a href="#schedule/played" class="panel-link">See all results</a>
+        </aside>
+      </div>
     </section>
     <section id="schedule" class="panel" aria-labelledby="scheduleTitle" hidden>
       <div class="panel-title schedule-title">
@@ -401,6 +411,7 @@ let canEdit = local;
 let filter = "all";
 let toastTimer;
 let scores = Object.fromEntries(Object.entries(officialScores).map(([id, score]) => [id, { score, version: 0 }]));
+let lastWinForecast;
 
 function record(id) {
   return scores[id] ?? { score: null, version: 0 };
@@ -447,6 +458,10 @@ function playerWithPortrait(id) {
   return `<span class="player"><span class="avatar ${name.toLowerCase()}" aria-hidden="true"><img src="${portraitSheet}" alt="" loading="lazy"></span>${name}</span>`;
 }
 
+function compareWinsAndPoints(a, b) {
+  return b.wins - a.wins || b.points - a.points;
+}
+
 function playerRecords() {
   const individuals = players.map((name, id) => ({ id, wins: 0, losses: 0, points: 0 }));
   const pairs = new Map();
@@ -470,8 +485,139 @@ function playerRecords() {
 
   const games = row => row.wins + row.losses;
   const rate = row => games(row) ? row.wins / games(row) : 0;
-  const rank = (a, b) => b.wins - a.wins || b.points - a.points || rate(b) - rate(a);
+  const rank = (a, b) => compareWinsAndPoints(a, b) || rate(b) - rate(a);
   return { individuals: individuals.sort(rank), pairs: [...pairs.values()].sort(rank), games, rate };
+}
+
+function solveRatingTranspose(lower, values) {
+  for (let i = values.length - 1; i >= 0; i--) {
+    for (let j = i + 1; j < values.length; j++) values[i] -= lower[j][i] * values[j];
+    values[i] /= lower[i][i];
+  }
+  return values;
+}
+
+function fitPlayerRatings(played) {
+  // Fit margins from the sum of each side's player ratings, with ridge shrinkage toward zero.
+  const size = players.length;
+  const ratingPenalty = 3;
+  const precision = Array.from({ length: size }, (_, i) =>
+    Array.from({ length: size }, (_, j) => i === j ? ratingPenalty : 0));
+  const totals = Array(size).fill(0);
+  let squaredMargins = 0;
+
+  for (const { a, b, margin } of played) {
+    const sides = [...a.map(id => [id, 1]), ...b.map(id => [id, -1])];
+    squaredMargins += margin ** 2;
+    for (const [i, sign] of sides) {
+      totals[i] += sign * margin;
+      for (const [j, otherSign] of sides) precision[i][j] += sign * otherSign;
+    }
+  }
+
+  // The Cholesky factor supports both the fit and joint draws of the player ratings.
+  const lower = Array.from({ length: size }, (_, i) => Array(i + 1).fill(0));
+  const projected = totals.slice();
+  for (let i = 0; i < size; i++) {
+    for (let j = 0; j <= i; j++) {
+      let value = precision[i][j];
+      for (let k = 0; k < j; k++) value -= lower[i][k] * lower[j][k];
+      lower[i][j] = i === j ? Math.sqrt(value) : value / lower[j][j];
+    }
+    for (let j = 0; j < i; j++) projected[i] -= lower[i][j] * projected[j];
+    projected[i] /= lower[i][i];
+  }
+
+  const mean = solveRatingTranspose(lower, projected);
+  const residual = squaredMargins - mean.reduce((sum, rating, id) => sum + rating * totals[id], 0);
+  const priorGames = 6;
+  const priorDeviation = 4;
+  const deviation = Math.sqrt((residual + priorGames * priorDeviation ** 2) / (played.length + priorGames));
+  return { mean, lower, deviation };
+}
+
+function forecastTournament(individuals) {
+  const played = [];
+  const remaining = [];
+  for (const fixture of fixtures) {
+    const score = record(fixture.id).score;
+    if (score) played.push({ ...fixture, margin: score[0] - score[1] });
+    else remaining.push(fixture);
+  }
+  if (!played.length) return players.map(() => 1 / players.length);
+  if (!remaining.length) {
+    const winners = individuals.filter(row => compareWinsAndPoints(individuals[0], row) === 0);
+    return players.map((_, id) => winners.some(row => row.id === id) ? 1 / winners.length : 0);
+  }
+
+  const { mean, lower, deviation } = fitPlayerRatings(played);
+  const trials = 40000;
+  const titleShares = players.map(() => 0);
+  const rows = players.map((_, id) => ({ id, wins: 0, points: 0 }));
+  const leaders = [];
+  let randomState = 0x9e3779b9;
+  function uniform() {
+    randomState ^= randomState << 13;
+    randomState ^= randomState >>> 17;
+    randomState ^= randomState << 5;
+    return ((randomState >>> 0) + 0.5) / 4294967296;
+  }
+  function standardNormal() {
+    return Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+  }
+
+  for (let trial = 0; trial < trials; trial++) {
+    const ratings = solveRatingTranspose(lower, mean.map(() => deviation * standardNormal()));
+    for (const row of individuals) {
+      rows[row.id].wins = row.wins;
+      rows[row.id].points = row.points;
+      ratings[row.id] += mean[row.id];
+    }
+
+    for (const { a: [a1, a2], b: [b1, b2] } of remaining) {
+      const predictedMargin = ratings[a1] + ratings[a2] - ratings[b1] - ratings[b2];
+      const outcome = predictedMargin + deviation * standardNormal();
+      const margin = (outcome < 0 ? -1 : 1) * Math.max(1, Math.round(Math.abs(outcome)));
+      rows[a1].points += margin;
+      rows[a2].points += margin;
+      rows[b1].points -= margin;
+      rows[b2].points -= margin;
+      if (margin > 0) {
+        rows[a1].wins++;
+        rows[a2].wins++;
+      } else {
+        rows[b1].wins++;
+        rows[b2].wins++;
+      }
+    }
+
+    leaders.length = 0;
+    leaders.push(rows[0]);
+    for (let i = 1; i < rows.length; i++) {
+      const rank = compareWinsAndPoints(rows[i], leaders[0]);
+      if (rank < 0) leaders.length = 0;
+      if (rank <= 0) leaders.push(rows[i]);
+    }
+    for (const row of leaders) titleShares[row.id] += 1 / leaders.length;
+  }
+  return titleShares.map(share => share / trials);
+}
+
+function renderWinProbabilities(individuals) {
+  const scoreKey = fixtures.map(({ id }) => record(id).score?.join(":") ?? "").join("|");
+  if (lastWinForecast === scoreKey) return;
+  const probabilities = forecastTournament(individuals);
+  const order = individuals.slice().sort((a, b) => probabilities[b.id] - probabilities[a.id]);
+  const format = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
+  const tournamentComplete = !fixtures.some(({ id }) => !record(id).score);
+  $("winProbabilities").innerHTML = order.map(({ id }) => {
+    const probability = probabilities[id];
+    let label = format.format(probability);
+    if (!tournamentComplete && probability < 0.001) label = "&lt;0.1%";
+    if (!tournamentComplete && probability > 0.999) label = "&gt;99.9%";
+    return `<tr><th scope="row">${playerName(id)}</th><td class="positive">${label}</td></tr>`;
+  }).join("");
+  lastWinForecast = scoreKey;
 }
 
 function pointDifference(points) {
@@ -482,6 +628,7 @@ function pointDifference(points) {
 
 function standings() {
   const { individuals, pairs, games, rate } = playerRecords();
+  renderWinProbabilities(individuals);
   $("leaderboard").innerHTML = `
     <table aria-label="Player standings">
       <thead><tr><th class="left" scope="col">#</th><th class="left" scope="col">Player</th>
