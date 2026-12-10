@@ -181,7 +181,10 @@ dialog::backdrop { background: #10231cb0; }
 .performance-data th, .performance-data td { white-space: nowrap; }
 @media (max-width: 740px) { .performance-grid { grid-template-columns: minmax(0,1fr); } }
 .upcoming-layout { display: grid; grid-template-columns: minmax(0,1.75fr) minmax(0,1fr); gap: 14px; align-items: start; }
-.upcoming-heading { margin-bottom: 14px; }
+.upcoming-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.upcoming-days { display: flex; gap: 6px; }
+.upcoming-days a { display: inline-flex; padding: 5px 11px; border: 1px solid var(--line); border-radius: 100px; color: var(--muted); font-size: .875rem; font-weight: 680; text-decoration: none; }
+.upcoming-days a[aria-current="page"] { background: #eff4ed; color: var(--green); border-color: #c5d8c8; }
 .upcoming-heading p { margin-top: 5px; color: var(--muted); font-size: .875rem; }
 .upcoming-block-title { margin: 0; padding: 12px 16px; background: #eff4ed; color: var(--green); font-size: .875rem; font-weight: 750; }
 .upcoming-fixture { display: grid; grid-template-columns: 5rem minmax(0,1fr) 4.5rem minmax(0,1fr); gap: 8px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--line); }
@@ -269,16 +272,19 @@ dialog::backdrop { background: #10231cb0; }
     </section>
     <section id="upcoming" aria-labelledby="upcomingTitle" hidden>
       <div class="upcoming-heading">
-        <h2 id="upcomingTitle">Upcoming games</h2>
-        <p id="upcomingSessionInfo"></p>
+        <div><h2 id="upcomingTitle">Upcoming games</h2><p id="upcomingSessionInfo"></p></div>
+        <nav class="upcoming-days" aria-label="Choose tournament day">
+          <a href="#upcoming/day-3" data-upcoming-day="3">Day 3</a>
+          <a href="#upcoming/day-4" data-upcoming-day="4">Day 4</a>
+        </nav>
       </div>
       <div class="upcoming-layout">
         <div class="panel">
-          <div class="panel-title"><h2>Play order</h2><p>Felipe’s six games are first. Javier plays in all 12.</p></div>
+          <div class="panel-title"><h2>Play order</h2><p id="upcomingPlayNote"></p></div>
           <div id="upcomingFixtures"></div>
         </div>
         <div class="panel">
-          <div class="panel-title"><h2>Projected match totals</h2><p>If all scheduled games are played</p></div>
+          <div class="panel-title"><h2>Projected match totals</h2><p id="upcomingProjectionNote"></p></div>
           <div id="upcomingTotals" class="table-scroll"></div>
         </div>
       </div>
@@ -674,44 +680,74 @@ function renderPerformance() {
   $("performanceTable").innerHTML = dailyStatsTable(days, ids);
 }
 
-const upcomingSession = {
-  day: 3,
-  date: "2026-12-10",
-  earlyGames: 6,
-  fixtures: [2, 20, 36, 23, 31, 24, 10, 40, 29, 15, 11, 41],
-};
+const upcomingSessions = [
+  {
+    day: 3,
+    date: "2026-12-10",
+    earlyGames: 6,
+    fixtures: [2, 20, 36, 23, 31, 24, 10, 40, 29, 15, 11, 41],
+    note: "Felipe’s six games are first. Javier plays in all 12.",
+    projection: "If all Day 3 games are played",
+  },
+  {
+    day: 4,
+    date: "2026-12-11",
+    fixtures: [3, 27, 42, 5, 13, 21, 35, 39, 12, 22, 45],
+    note: "Final day · All fixtures left after Day 3",
+    projection: "After includes any unplayed Day 3 games.",
+  },
+];
+
+function unplayedCounts(ids) {
+  const counts = players.map(() => 0);
+  for (const id of ids) {
+    if (record(id).score) continue;
+    const { a, b } = fixtures[id - 1];
+    for (const player of [...a, ...b]) counts[player]++;
+  }
+  return counts;
+}
 
 function renderUpcoming() {
-  const plan = upcomingSession.fixtures.map(id => fixtures[id - 1]);
+  const [, selected] = location.hash.slice(1).split("/");
+  const session = upcomingSessions.find(entry => selected === `day-${entry.day}`) ?? upcomingSessions[0];
+  for (const link of document.querySelectorAll("[data-upcoming-day]")) {
+    if (Number(link.dataset.upcomingDay) === session.day) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+
   const sessionDate = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "full", timeZone: "UTC",
-  }).format(new Date(upcomingSession.date));
-  $("upcomingSessionInfo").innerHTML = `Day ${upcomingSession.day} · <time datetime="${upcomingSession.date}">${sessionDate}</time> · ${plan.length} games`;
+  }).format(new Date(session.date));
+  $("upcomingSessionInfo").innerHTML = `Day ${session.day} · <time datetime="${session.date}">${sessionDate}</time> · ${session.fixtures.length} games`;
+  $("upcomingPlayNote").textContent = session.note;
+  $("upcomingProjectionNote").textContent = session.projection;
 
-  const planned = players.map(() => 0);
-  const rows = plan.map((fixture, index) => {
-    const score = record(fixture.id).score;
-    if (!score) {
-      for (const id of [...fixture.a, ...fixture.b]) planned[id]++;
-    }
-    return `<div class="upcoming-fixture" data-fixture="${fixture.id}">
-      <div class="upcoming-order"><strong>Game ${index + 1}</strong><span class="fixture-ref">Fixture ${fixture.id}</span></div>
-      ${matchTeams(fixture, score, "vs")}
+  const rows = session.fixtures.map((id, index) => {
+    const fixture = fixtures[id - 1];
+    return `<div class="upcoming-fixture" data-fixture="${id}">
+      <div class="upcoming-order"><strong>Game ${index + 1}</strong><span class="fixture-ref">Fixture ${id}</span></div>
+      ${matchTeams(fixture, record(id).score, "vs")}
     </div>`;
   });
-  const early = upcomingSession.earlyGames;
-  $("upcomingFixtures").innerHTML = `
-    <h3 class="upcoming-block-title">Games 1–${early}</h3>${rows.slice(0, early).join("")}
-    <h3 class="upcoming-block-title">Games ${early + 1}–${plan.length}</h3>${rows.slice(early).join("")}`;
+  const early = session.earlyGames;
+  $("upcomingFixtures").innerHTML = early
+    ? `<h3 class="upcoming-block-title">Games 1–${early}</h3>${rows.slice(0, early).join("")}
+       <h3 class="upcoming-block-title">Games ${early + 1}–${rows.length}</h3>${rows.slice(early).join("")}`
+    : rows.join("");
 
-  const current = playerRecords().individuals;
-  const byPlayer = new Map(current.map(row => [row.id, row.wins + row.losses]));
-  $("upcomingTotals").innerHTML = `<table class="upcoming-total" aria-label="Projected matches played after Day ${upcomingSession.day}">
+  const earlier = unplayedCounts(upcomingSessions.filter(entry => entry.day < session.day).flatMap(entry => entry.fixtures));
+  const planned = unplayedCounts(session.fixtures);
+  const byPlayer = new Map(playerRecords().individuals.map(row => [row.id, row.wins + row.losses]));
+  $("upcomingTotals").innerHTML = `<table class="upcoming-total" aria-label="Projected matches played after Day ${session.day}">
     <thead><tr><th scope="col" class="left">Player</th><th scope="col">Played</th>
-      <th scope="col">To play</th><th scope="col">After</th></tr></thead>
-    <tbody>${players.map((name, id) => `<tr class="${name === "Javier" ? "priority-player" : ""}">
-      <th scope="row">${name}</th><td>${byPlayer.get(id)}</td><td>${planned[id]}</td>
-      <td>${byPlayer.get(id) + planned[id]}</td></tr>`).join("")}</tbody></table>`;
+      <th scope="col">Day ${session.day} left</th><th scope="col">After</th></tr></thead>
+    <tbody>${players.map((name, id) => {
+      const played = byPlayer.get(id);
+      const emphasis = session.day === 3 && name === "Javier" ? ' class="priority-player"' : "";
+      return `<tr${emphasis}><th scope="row">${name}</th><td>${played}</td><td>${planned[id]}</td>
+        <td>${played + earlier[id] + planned[id]}</td></tr>`;
+    }).join("")}</tbody></table>`;
 }
 
 function render() {
