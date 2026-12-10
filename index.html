@@ -263,8 +263,8 @@ dialog::backdrop { background: #10231cb0; }
         <h1 id="title">Volley Pong</h1>
         <p>One dream. Six Malakas. Only one will be champion.</p>
         <div class="progress-line">
-          <progress id="progress" max="45" value="22" aria-label="Matches completed"></progress>
-          <span id="progressText">22 of 45 matches played</span>
+          <progress id="progress" max="45" value="34" aria-label="Matches completed"></progress>
+          <span id="progressText">34 of 45 matches played</span>
         </div>
       </div>
       <div class="court" aria-hidden="true">
@@ -431,13 +431,22 @@ const officialScores = {
   14: [6, 11], 16: [14, 16], 17: [8, 11], 18: [7, 11], 19: [11, 6], 25: [4, 11],
   26: [7, 11], 28: [8, 11], 30: [7, 11], 32: [10, 12], 33: [12, 14], 34: [11, 9],
   37: [11, 9], 38: [11, 4], 43: [6, 11], 44: [17, 15],
+  // Day 3, in play order.
+  2: [11, 9], 20: [4, 11], 36: [12, 10], 23: [3, 11], 31: [11, 3], 24: [8, 11],
+  10: [11, 3], 40: [3, 11], 29: [10, 12], 15: [8, 11], 11: [4, 11], 41: [15, 13],
 };
 
+const dayThree = {
+  date: "2026-12-10",
+  fixtures: [2, 20, 36, 23, 31, 24, 10, 40, 29, 15, 11, 41],
+};
 const matchDays = [
   { date: "2026-12-08", fixtures: [4, 6, 7, 8, 17, 25, 28, 30, 32, 33, 34, 38] },
   { date: "2026-12-09", fixtures: [1, 9, 14, 16, 18, 19, 26, 37, 43, 44] },
+  dayThree,
 ].map((entry, index) => ({ ...entry, day: index + 1 }));
 const dayByFixture = new Map(matchDays.flatMap(entry => entry.fixtures.map(id => [id, entry])));
+const playOrderByFixture = new Map(matchDays.flatMap(entry => entry.fixtures).map((id, index) => [id, index + 1]));
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 function dayLabel({ day, date }) {
@@ -881,19 +890,16 @@ function renderPerformance() {
 
 const upcomingSessions = [
   {
+    ...dayThree,
     day: 3,
-    date: "2026-12-10",
     earlyGames: 6,
-    fixtures: [2, 20, 36, 23, 31, 24, 10, 40, 29, 15, 11, 41],
     note: "Felipe’s six games are first. Javier plays in all 12.",
-    projection: "If all Day 3 games are played",
   },
   {
     day: 4,
     date: "2026-12-11",
     fixtures: [3, 27, 42, 5, 13, 21, 35, 39, 12, 22, 45],
     note: "Final day · All fixtures left after Day 3",
-    projection: "After includes any unplayed Day 3 games.",
   },
 ];
 
@@ -909,7 +915,9 @@ function unplayedCounts(ids) {
 
 function renderUpcoming() {
   const [, selected] = location.hash.slice(1).split("/");
-  const session = upcomingSessions.find(entry => selected === `day-${entry.day}`) ?? upcomingSessions[0];
+  const session = upcomingSessions.find(entry => selected === `day-${entry.day}`)
+    ?? upcomingSessions.find(entry => entry.fixtures.some(id => !record(id).score))
+    ?? upcomingSessions.at(-1);
   for (const link of document.querySelectorAll("[data-upcoming-day]")) {
     if (Number(link.dataset.upcomingDay) === session.day) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -918,9 +926,10 @@ function renderUpcoming() {
   const sessionDate = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "full", timeZone: "UTC",
   }).format(new Date(session.date));
-  $("upcomingSessionInfo").innerHTML = `Day ${session.day} · <time datetime="${session.date}">${sessionDate}</time> · ${session.fixtures.length} games`;
-  $("upcomingPlayNote").textContent = session.note;
-  $("upcomingProjectionNote").textContent = session.projection;
+  const complete = session.fixtures.every(id => record(id).score);
+  const gamesLabel = complete ? "games played" : "games";
+  $("upcomingSessionInfo").innerHTML = `Day ${session.day} · <time datetime="${session.date}">${sessionDate}</time> · ${session.fixtures.length} ${gamesLabel}`;
+  $("upcomingPlayNote").textContent = complete ? "All scores recorded" : session.note;
 
   const rows = session.fixtures.map((id, index) => {
     const fixture = fixtures[id - 1];
@@ -937,6 +946,9 @@ function renderUpcoming() {
 
   const earlier = unplayedCounts(upcomingSessions.filter(entry => entry.day < session.day).flatMap(entry => entry.fixtures));
   const planned = unplayedCounts(session.fixtures);
+  $("upcomingProjectionNote").textContent = earlier.some(count => count > 0)
+    ? "After includes unplayed games from earlier days."
+    : complete ? "" : `If all Day ${session.day} games are played`;
   const byPlayer = new Map(playerRecords().individuals.map(row => [row.id, row.wins + row.losses]));
   $("upcomingTotals").innerHTML = `<table class="upcoming-total" aria-label="Projected matches played after Day ${session.day}">
     <thead><tr><th scope="col" class="left">Player</th><th scope="col">Played</th>
@@ -954,7 +966,7 @@ function render() {
   $("progress").value = played.length;
   $("progressText").textContent = `${played.length} of ${fixtures.length} matches played`;
   $("results").innerHTML = played
-    .sort((a, b) => (dayByFixture.get(a.id)?.day ?? 0) - (dayByFixture.get(b.id)?.day ?? 0))
+    .sort((a, b) => (playOrderByFixture.get(a.id) ?? 0) - (playOrderByFixture.get(b.id) ?? 0))
     .slice(-4)
     .map(fixture => {
       const score = record(fixture.id).score;
@@ -1125,7 +1137,7 @@ if (local) {
   loadLocalScores();
   $("storageNote").textContent = "Scores are saved in this browser.";
 } else if (!hosted) {
-  $("storageNote").textContent = "Scores from the 8 and 9 December tournament sheets.";
+  $("storageNote").textContent = "Scores from the 8–10 December tournament sheets.";
 }
 window.addEventListener("hashchange", showView);
 showView();
