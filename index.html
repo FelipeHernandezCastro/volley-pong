@@ -36,23 +36,41 @@ a { color: inherit; }
 .top-actions a { font-size: .875rem; text-underline-offset: 3px; }
 .share { display: inline-flex; gap: 6px; align-items: center; background: transparent; color: var(--white); border: 1px solid #678276; border-radius: 8px; padding: 7px 12px; font-size: .875rem; font-weight: 650; }
 .link-mark { color: var(--lime); }
-.hero { margin-block: 28px 0; border-radius: 20px; overflow: hidden; position: relative; isolation: isolate; background: var(--green); color: var(--white); padding: 37px 40px 34px; min-height: 234px; display: flex; align-items: center; }
+.hero { margin-block: 28px 0; border-radius: 20px; overflow: hidden; position: relative; isolation: isolate; background: radial-gradient(ellipse at 76% 60%, #913c21 0%, #6a3020 24%, transparent 62%), linear-gradient(112deg, #241d1b, #39241c 47%, #173b2d); color: var(--white); padding: 37px 40px 34px; min-height: 248px; display: flex; align-items: center; }
 .hero-copy { position: relative; z-index: 1; }
-.eyebrow { color: var(--lime); font-size: .875rem; font-weight: 760; letter-spacing: .13em; }
+.eyebrow { position: relative; z-index: 1; color: #ffdb9e; font-size: .875rem; font-weight: 760; letter-spacing: .13em; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(3rem, 7vw, 5rem); font-weight: 850; letter-spacing: -.085em; line-height: .99; margin-block: 5px 10px; }
+.title-lockup { display: inline-block; position: relative; isolation: isolate; }
+.title-flames { position: absolute; inset-inline-start: -2%; bottom: 31%; width: 106%; height: clamp(49px, 6vw, 76px); pointer-events: none; z-index: -1; mask-image: linear-gradient(to right, transparent, #000 7% 94%, transparent); }
+.title-letters { color: #ffda83; }
+@supports (background-clip: text) {
+  .title-letters { background: linear-gradient(180deg, #fff4d4 11%, #ffd889 52%, #ff9b43 96%); background-clip: text; color: transparent; filter: drop-shadow(0 0 15px #ff921955); }
+}
+@media (forced-colors: active) { .title-letters { color: CanvasText; background: none; filter: none; } }
 .hero p { color: #e0eddf; font-weight: 540; }
 .progress-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 23px; font-size: .875rem; font-weight: 700; }
+.final-day-link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #eea65d8a; border-radius: 99px; background: #251811b3; color: #ffe6b5; font-size: .78rem; text-decoration: none; }
+.final-day-link:hover { background: #5a3420; }
+.final-day-link:focus-visible { outline-color: #ffd18d; }
+.final-day-link span { color: #ffbc75; }
 progress { appearance: none; border: 0; width: 126px; height: 7px; background: #ffffff41; border-radius: 999px; color: var(--lime); overflow: hidden; }
 progress::-webkit-progress-bar { background: #ffffff41; }
 progress::-webkit-progress-value { background: var(--lime); border-radius: 999px; }
 progress::-moz-progress-bar { background: var(--lime); }
-.court { --ball-size: 122px; --ball-right: 112px; --ball-top: 44px; position: absolute; inset: 0 0 0 52%; overflow: hidden; background: repeating-linear-gradient(135deg, #ffffff00 0 31px, #ffffff07 32px 33px); }
+.court { --ball-size: 122px; --ball-right: 112px; --ball-top: 44px; position: absolute; inset: 0 0 0 43%; overflow: hidden; background: repeating-linear-gradient(135deg, #ffffff00 0 31px, #ffffff07 32px 33px); mask-image: linear-gradient(to right, transparent, #000 20%); }
 .court-lines { position: absolute; width: 380px; height: 184px; top: 37px; right: 23px; border: 2px solid #c4e5b264; transform: rotate(-19deg) skewX(-15deg); border-radius: 12px; }
 .court-lines::before, .court-lines::after { content: ""; position: absolute; top: 0; bottom: 0; inset-inline: 50% auto; border-left: 2px dashed #c4e5b29c; }
 .court-lines::after { inset: 50% 0 auto; border: 0; border-top: 2px solid #c4e5b264; }
-.court-ball { position: absolute; top: var(--ball-top); right: var(--ball-right); width: var(--ball-size); height: var(--ball-size); border-radius: 50%; background: radial-gradient(circle at 33% 28%, #eeffbc, var(--lime) 54%, #9cc248 100%); box-shadow: 15px 18px 0 #12221e55; }
-.court-ball::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border-block: 2px solid #4c692859; transform: rotate(-26deg); }
+.court-wake { position: absolute; top: calc(var(--ball-top) + var(--ball-size) * .28); right: calc(var(--ball-right) + var(--ball-size) * .63); width: min(54%, 320px); height: calc(var(--ball-size) * .71); transform: rotate(-19deg); transform-origin: right center; background: radial-gradient(ellipse at right, #fff2a6e8, #ffac4c9e 25%, #ff672445 53%, transparent 76%); }
+.court-wake::after { content: ""; position: absolute; inset: 21% 0; transform: skewY(-2deg); background: radial-gradient(ellipse at right, #fff5b7, #ffae52b0 33%, transparent 77%); }
+.effects-playing .court-wake { animation: fireball-wake 3.4s ease-in-out infinite alternate; }
+.court-ball { position: absolute; top: var(--ball-top); right: var(--ball-right); width: var(--ball-size); height: var(--ball-size); border-radius: 50%; background: radial-gradient(circle at 64% 29%, #fff9d5, #ffd479 43%, #fa9b44 68%, #d95a26 100%); box-shadow: 0 0 20px #ffb347a1, 0 0 48px #ff782ca6, 13px 15px 0 #22191055; }
+.court-ball::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border-block: 2px solid #963d1c9c; transform: rotate(-26deg); }
+@keyframes fireball-wake {
+  from { opacity: .65; transform: rotate(-19deg) scaleX(.81); }
+  to { opacity: 1; transform: rotate(-17deg) scaleX(1); }
+}
 .side-flames { position: fixed; bottom: 0; width: clamp(32px, calc((100vw - 1152px) / 2), 176px); height: clamp(16rem, 65vh, 36rem); z-index: -1; pointer-events: none; }
 .side-flames.left-edge { left: 0; mask-image: linear-gradient(to right, #000 74%, transparent); }
 .side-flames.right-edge { right: 0; mask-image: linear-gradient(to left, #000 74%, transparent); }
@@ -192,14 +210,19 @@ dialog::backdrop { background: #10231cb0; }
 .performance-key { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-bottom: 14px; color: var(--muted); font-size: .875rem; }
 .performance-key span, .record-key span { display: inline-flex; align-items: center; gap: 5px; }
 .performance-key svg { width: 21px; height: 12px; }
-.performance-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.performance-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 43px 16px; padding-top: 30px; }
+.chart-fire { position: relative; isolation: isolate; min-width: 0; display: grid; }
+.chart-flames { position: absolute; inset-inline-start: 4px; bottom: calc(100% - 8px); width: calc(100% - 8px); height: 41px; pointer-events: none; z-index: -1; mask-image: linear-gradient(to right, transparent, #000 8% 92%, transparent); }
+.chart-fire .panel { border-color: #ead6be; box-shadow: 0 -4px 20px #f3a04e24, 0 4px 18px #12221e06; }
+.chart-fire .panel-title { background: linear-gradient(110deg, #fff1e2, #fff 76%); box-shadow: inset 0 3px 0 #fba969; }
+.chart-fire .panel-title h2 { color: #563220; }
 .chart-plot { padding: 0 10px 8px; overflow-x: auto; }
 .chart-plot svg { width: 100%; display: block; font-family: inherit; font-variant-numeric: tabular-nums; }
 .chart-plot text { fill: var(--muted); font-size: 14px; }
 .chart-plot .chart-day { fill: var(--ink); font-weight: 720; }
 .chart-plot .chart-grid { stroke: var(--line); }
 .chart-plot .chart-zero { stroke: #8ba093; stroke-width: 1.5; }
-.record-key { display: flex; gap: 14px; padding: 0 20px 6px; color: var(--muted); font-size: .875rem; }
+.record-key { display: flex; gap: 14px; padding: 6px 20px; color: var(--muted); font-size: .875rem; }
 .record-key i { width: 10px; height: 10px; border-radius: 2px; }
 .record-win { background: #2d7554; fill: #2d7554; }
 .record-loss { background: #a64b56; fill: #a64b56; }
@@ -260,15 +283,17 @@ dialog::backdrop { background: #10231cb0; }
     <section class="hero" aria-labelledby="title">
       <div class="hero-copy">
         <span class="eyebrow">World cup championship</span>
-        <h1 id="title">Volley Pong</h1>
+        <h1 id="title"><span class="title-lockup"><canvas id="titleFlames" class="title-flames" aria-hidden="true"></canvas><span class="title-letters">Volley Pong</span></span></h1>
         <p>One dream. Six Malakas. Only one will be champion.</p>
         <div class="progress-line">
           <progress id="progress" max="45" value="34" aria-label="Matches completed"></progress>
           <span id="progressText">34 of 45 matches played</span>
+          <a class="final-day-link" href="#upcoming/day-4">Final day schedule <span aria-hidden="true">↗</span></a>
         </div>
       </div>
       <div class="court" aria-hidden="true">
         <div class="court-lines"></div>
+        <div class="court-wake"></div>
         <div class="court-burst">
           <i class="court-spark" style="--angle:8deg; --length:19px; --offset:24px; --delay:-.23s"></i>
           <i class="court-spark" style="--angle:39deg; --length:11px; --offset:12px; --delay:-.17s"></i>
@@ -362,23 +387,35 @@ dialog::backdrop { background: #10231cb0; }
       </div>
       <div id="performanceKey" class="performance-key" aria-label="Player chart legend"></div>
       <div class="performance-grid">
-        <article class="panel">
-          <div class="panel-title"><h2>Point difference</h2><p>Points scored minus points conceded that day</p></div>
-          <div class="chart-plot" id="pointChart"></div>
-        </article>
-        <article class="panel">
-          <div class="panel-title"><h2>Wins and losses</h2><p>Wins above zero, losses below</p></div>
-          <div class="record-key"><span><i class="record-win"></i>Wins</span><span><i class="record-loss"></i>Losses</span></div>
-          <div class="chart-plot" id="recordChart"></div>
-        </article>
-        <article class="panel">
-          <div class="panel-title"><h2>Win rate</h2><p>Wins as a share of matches played that day</p></div>
-          <div class="chart-plot" id="rateChart"></div>
-        </article>
-        <article class="panel">
-          <div class="panel-title"><h2>Average point margin</h2><p>Point difference per match that day</p></div>
-          <div class="chart-plot" id="marginChart"></div>
-        </article>
+        <div class="chart-fire">
+          <canvas class="chart-flames" aria-hidden="true"></canvas>
+          <article class="panel">
+            <div class="panel-title"><h2>Point difference</h2><p>Points scored minus points conceded that day</p></div>
+            <div class="chart-plot" id="pointChart"></div>
+          </article>
+        </div>
+        <div class="chart-fire">
+          <canvas class="chart-flames" aria-hidden="true"></canvas>
+          <article class="panel">
+            <div class="panel-title"><h2>Wins and losses</h2><p>Wins above zero, losses below</p></div>
+            <div class="record-key"><span><i class="record-win"></i>Wins</span><span><i class="record-loss"></i>Losses</span></div>
+            <div class="chart-plot" id="recordChart"></div>
+          </article>
+        </div>
+        <div class="chart-fire">
+          <canvas class="chart-flames" aria-hidden="true"></canvas>
+          <article class="panel">
+            <div class="panel-title"><h2>Win rate</h2><p>Wins as a share of matches played that day</p></div>
+            <div class="chart-plot" id="rateChart"></div>
+          </article>
+        </div>
+        <div class="chart-fire">
+          <canvas class="chart-flames" aria-hidden="true"></canvas>
+          <article class="panel">
+            <div class="panel-title"><h2>Average point margin</h2><p>Point difference per match that day</p></div>
+            <div class="chart-plot" id="marginChart"></div>
+          </article>
+        </div>
       </div>
       <details class="panel performance-data">
         <summary>Daily stats table</summary>
@@ -1216,9 +1253,10 @@ function paintFlame(context, baseX, baseY, width, height, sway, inner) {
   context.fill();
 }
 
-function drawLeaderboardFlames(scene, seconds) {
-  const { context, width, height, scale } = scene;
+function drawFlameBand(scene, seconds) {
+  const { context, width, height, scale, phase, flameSpacing } = scene;
   if (!context || !width || !height) return;
+  const time = seconds + phase;
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, width, height);
   const glow = context.createLinearGradient(0, height * .24, 0, height);
@@ -1228,11 +1266,11 @@ function drawLeaderboardFlames(scene, seconds) {
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
 
-  const flameCount = Math.max(8, Math.round(width / 29));
+  const flameCount = Math.max(6, Math.round(width / flameSpacing));
   const spacing = width / flameCount;
   const baseY = height + 5;
   for (let i = 0; i < flameCount; i++) {
-    const flicker = seconds * 3.2 + i * 1.93;
+    const flicker = time * 3.2 + i * 1.93;
     const baseX = spacing * (i + .5 + .18 * Math.sin(i * 3.1));
     const flameWidth = spacing * (.44 + .16 * Math.sin(i * 1.7 + 1));
     const flameHeight = height * (.63 + .19 * Math.sin(i * 2.39) + .10 * Math.sin(flicker));
@@ -1242,7 +1280,7 @@ function drawLeaderboardFlames(scene, seconds) {
   }
 
   for (let i = 0; i < flameCount; i++) {
-    const age = (i * .618 + seconds / (1.6 + i % 4 * .27)) % 1;
+    const age = (i * .618 + time / (1.6 + i % 4 * .27)) % 1;
     const x = spacing * (i + .5 + .38 * Math.sin(i + age * 2.7));
     const y = height * (.77 - age * .74);
     const radius = .85 + i % 4 * .28;
@@ -1312,23 +1350,33 @@ function setUpVisualEffects() {
   const sides = Array.from(document.querySelectorAll(".side-flames"), (canvas, index) => ({
     canvas, paint: drawSideFlames, reverse: index === 1,
   }));
-  const scenes = [{ canvas: $("leaderboardFlames"), paint: drawLeaderboardFlames }, ...sides]
-    .map(scene => ({ ...scene, context: scene.canvas.getContext("2d"), width: 0, height: 0, scale: 1 }))
+  const charts = Array.from(document.querySelectorAll(".chart-flames"), (canvas, index) => ({
+    canvas, paint: drawFlameBand, phase: 1.1 + index * .73, flameSpacing: 32,
+  }));
+  const bands = [
+    { canvas: $("leaderboardFlames"), paint: drawFlameBand, phase: 0, flameSpacing: 29 },
+    { canvas: $("titleFlames"), paint: drawFlameBand, phase: .5, flameSpacing: 36 },
+    ...charts,
+  ];
+  const scenes = [...bands, ...sides]
+    .map(scene => ({ ...scene, context: scene.canvas.getContext("2d"), width: 0, height: 0, scale: 1, visible: false }))
     .filter(scene => scene.context);
   let playing = !reducedMotion.matches;
   let frame;
   let lastDraw = 0;
   let seconds = .7;
 
-  function draw() {
-    for (const scene of scenes) scene.paint(scene, seconds);
+  function isVisible(scene) {
+    return scene.visible && scene.width > 0 && scene.height > 0;
   }
 
   function animate(now) {
     if (now - lastDraw >= 30) {
       seconds += Math.min(now - lastDraw, 50) / 1000;
       lastDraw = now;
-      draw();
+      for (const scene of scenes) {
+        if (isVisible(scene)) scene.paint(scene, seconds);
+      }
     }
     frame = requestAnimationFrame(animate);
   }
@@ -1337,7 +1385,7 @@ function setUpVisualEffects() {
     cancelAnimationFrame(frame);
     root.classList.toggle("effects-playing", playing);
     button.textContent = playing ? "Pause effects" : "Resume effects";
-    if (playing && !document.hidden && scenes.some(scene => scene.width > 0)) {
+    if (playing && !document.hidden && scenes.some(isVisible)) {
       lastDraw = performance.now();
       frame = requestAnimationFrame(animate);
     }
@@ -1355,8 +1403,8 @@ function setUpVisualEffects() {
       scene.scale = scale;
       canvas.width = Math.ceil(width * scale);
       canvas.height = Math.ceil(height * scale);
+      scene.paint(scene, seconds);
     }
-    draw();
     refreshAnimation();
   }
 
@@ -1369,8 +1417,19 @@ function setUpVisualEffects() {
     playing = !reducedMotion.matches;
     refreshAnimation();
   });
-  const observer = new ResizeObserver(resize);
-  for (const scene of scenes) observer.observe(scene.canvas);
+  const sizeObserver = new ResizeObserver(resize);
+  const visibilityObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const scene = scenes.find(item => item.canvas === entry.target);
+      scene.visible = entry.isIntersecting;
+      if (isVisible(scene)) scene.paint(scene, seconds);
+    }
+    refreshAnimation();
+  });
+  for (const scene of scenes) {
+    sizeObserver.observe(scene.canvas);
+    visibilityObserver.observe(scene.canvas);
+  }
   document.addEventListener("visibilitychange", refreshAnimation);
   resize();
 }
