@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; isolation: isolate; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; }
 button, select, input { color: inherit; font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .6; }
@@ -53,9 +53,6 @@ progress::-moz-progress-bar { background: var(--lime); }
 .court-lines::after { inset: 50% 0 auto; border: 0; border-top: 2px solid #c4e5b264; }
 .court-ball { position: absolute; top: var(--ball-top); right: var(--ball-right); width: var(--ball-size); height: var(--ball-size); border-radius: 50%; background: radial-gradient(circle at 33% 28%, #eeffbc, var(--lime) 54%, #9cc248 100%); box-shadow: 15px 18px 0 #12221e55; }
 .court-ball::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border-block: 2px solid #4c692859; transform: rotate(-26deg); }
-.side-flames { position: fixed; bottom: 0; width: clamp(32px, calc((100vw - 1152px) / 2), 176px); height: clamp(16rem, 65vh, 36rem); z-index: -1; pointer-events: none; }
-.side-flames.left-edge { left: 0; mask-image: linear-gradient(to right, #000 74%, transparent); }
-.side-flames.right-edge { right: 0; mask-image: linear-gradient(to left, #000 74%, transparent); }
 .court-burst { position: absolute; top: calc(var(--ball-top) + var(--ball-size) / 2); right: calc(var(--ball-right) + var(--ball-size) / 2); width: 0; height: 0; }
 .court-burst::before, .court-burst::after { content: ""; position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
 .court-burst::before { width: calc(var(--ball-size) + 148px); aspect-ratio: 1; background: radial-gradient(circle, #ffe58f80, #ff982838 41%, transparent 68%); }
@@ -77,12 +74,14 @@ progress::-moz-progress-bar { background: var(--lime); }
   30% { opacity: .55; }
   75%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.68); }
 }
-@media (max-width: 840px) { .side-flames { display: none; } }
 .tabs { display: flex; gap: 23px; align-items: center; border-bottom: 1px solid #cdd8cb; margin: 14px 0 22px; }
 .tabs a { text-decoration: none; color: var(--muted); font-weight: 720; padding: 13px 2px 11px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .tabs a[aria-current="page"] { color: var(--green); border-color: #39744d; }
 .tabs .button { margin-inline-start: auto; margin-block: 5px; }
-.standings-grid { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.standings-grid { --flame-room: 58px; display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); gap: 18px; align-items: start; padding-top: var(--flame-room); }
+.leaderboard-fire { position: relative; isolation: isolate; min-width: 0; }
+.leaderboard-flames { position: absolute; inset-inline-start: 2px; bottom: calc(100% - 10px); width: calc(100% - 4px); height: calc(var(--flame-room) + 10px); pointer-events: none; z-index: -1; mask-image: linear-gradient(to right, transparent, #000 6% 94%, transparent); }
+.leaderboard-fire .panel { box-shadow: 0 -4px 19px #f8943826, 0 4px 18px #12221e06; }
 .standings-aside { display: grid; gap: 18px; min-width: 0; }
 .panel { background: var(--white); border: 1px solid var(--line); border-radius: 15px; min-width: 0; box-shadow: 0 4px 18px #12221e06; overflow: hidden; }
 .panel-title { padding: 19px 20px 14px; }
@@ -166,7 +165,7 @@ dialog::backdrop { background: #10231cb0; }
   .court-lines { right: -51px; }
   .effects-toggle { top: 11px; right: 11px; bottom: auto; }
   .tabs { gap: 13px; flex-wrap: wrap; font-size: .875rem; }
-  .standings-grid { grid-template-columns: minmax(0,1fr); }
+  .standings-grid { --flame-room: 49px; grid-template-columns: minmax(0,1fr); }
   .panel-title { padding-inline: 13px; }
   th:first-child, td:first-child { padding-inline-start: 12px; }
   th:last-child, td:last-child { padding-inline-end: 12px; }
@@ -236,8 +235,6 @@ dialog::backdrop { background: #10231cb0; }
 </style>
 </head>
 <body>
-  <canvas class="side-flames left-edge" aria-hidden="true"></canvas>
-  <canvas class="side-flames right-edge" aria-hidden="true"></canvas>
   <header class="masthead">
     <div class="wrap topbar">
       <a class="brand" href="#standings"><span class="mark" aria-hidden="true"></span> Volley Pong</a>
@@ -289,9 +286,12 @@ dialog::backdrop { background: #10231cb0; }
     </nav>
     <p id="dataStatus" class="notice" role="status" hidden></p>
     <section id="standings" class="standings-grid" aria-label="Standings">
-      <div class="panel">
-        <div class="panel-title"><h2>Leaderboard</h2><p>Wins, then point difference and win rate</p></div>
-        <div class="table-scroll" id="leaderboard"></div>
+      <div class="leaderboard-fire">
+        <canvas id="leaderboardFlames" class="leaderboard-flames" aria-hidden="true"></canvas>
+        <div class="panel">
+          <div class="panel-title"><h2>Leaderboard</h2><p>Wins, then point difference and win rate</p></div>
+          <div class="table-scroll" id="leaderboard"></div>
+        </div>
       </div>
       <div class="standings-aside">
         <section class="panel" aria-labelledby="winProbabilitiesTitle">
@@ -1195,47 +1195,36 @@ function paintFlame(context, baseX, baseY, width, height, sway, inner) {
   context.fill();
 }
 
-const flameShapes = [
-  { root: .04, width: .26, height: .92, lean: .19, phase: 1.4 },
-  { root: .31, width: .29, height: 1, lean: -.21, phase: 3.2 },
-  { root: .51, width: .22, height: .62, lean: .13, phase: 5.6 },
-  { root: .70, width: .20, height: .34, lean: -.06, phase: 3.8 },
-  { root: .18, width: .22, height: .70, lean: .16, phase: .5 },
-  { root: .40, width: .19, height: .49, lean: -.06, phase: 2.2 },
-];
-
-function drawSideFlames(edge, seconds) {
-  const { context, width, height, scale, reverse } = edge;
-  if (!width || !height) return;
+function drawLeaderboardFlames(scene, seconds) {
+  const { context, width, height, scale } = scene;
+  if (!context || !width || !height) return;
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, width, height);
-  if (reverse) {
-    context.translate(width, 0);
-    context.scale(-1, 1);
-  }
-  const reach = Math.min(270, height * .6);
-  const time = seconds + (reverse ? 2.3 : 0);
-  const glow = context.createRadialGradient(width * .12, height, 0, width * .12, height, reach * .94);
-  glow.addColorStop(0, "#ff9b3d9e");
-  glow.addColorStop(.46, "#ff9b3d31");
-  glow.addColorStop(1, "#ff7e2900");
+  const glow = context.createLinearGradient(0, height * .24, 0, height);
+  glow.addColorStop(0, "#ff8d2a00");
+  glow.addColorStop(.68, "#ff9b3d42");
+  glow.addColorStop(1, "#ff9b3d9e");
   context.fillStyle = glow;
-  context.fillRect(0, height - reach, width, reach);
+  context.fillRect(0, 0, width, height);
 
-  for (const shape of flameShapes) {
-    const flicker = time * 3.2 + shape.phase;
-    const flameHeight = reach * shape.height * (1 + .09 * Math.sin(flicker) + .045 * Math.sin(flicker * 1.9));
-    const sway = width * (shape.lean + .095 * Math.sin(flicker * .81));
-    const base = width * shape.root;
-    paintFlame(context, base, height + 10, width * shape.width, flameHeight, sway, false);
-    paintFlame(context, base, height + 10, width * shape.width * .54, flameHeight * .68, sway * .7, true);
+  const flameCount = Math.max(8, Math.round(width / 29));
+  const spacing = width / flameCount;
+  const baseY = height + 5;
+  for (let i = 0; i < flameCount; i++) {
+    const flicker = seconds * 3.2 + i * 1.93;
+    const baseX = spacing * (i + .5 + .18 * Math.sin(i * 3.1));
+    const flameWidth = spacing * (.44 + .16 * Math.sin(i * 1.7 + 1));
+    const flameHeight = height * (.63 + .19 * Math.sin(i * 2.39) + .10 * Math.sin(flicker));
+    const sway = spacing * (.34 * Math.sin(i * 1.9) + .29 * Math.sin(flicker * .8));
+    paintFlame(context, baseX, baseY, flameWidth, flameHeight, sway, false);
+    paintFlame(context, baseX, baseY, flameWidth * .56, flameHeight * .69, sway * .7, true);
   }
 
-  for (let i = 0; i < 16; i++) {
-    const age = (i * .618 + time / (2.6 + i % 4 * .42)) % 1;
-    const x = width * (.08 + (i * .37 % .53) + .14 * Math.sin(i + age * 2.7));
-    const y = height - reach * (.17 + age * (1.1 + i % 5 * .12));
-    const radius = 1 + i % 4 * .35;
+  for (let i = 0; i < flameCount; i++) {
+    const age = (i * .618 + seconds / (1.6 + i % 4 * .27)) % 1;
+    const x = spacing * (i + .5 + .38 * Math.sin(i + age * 2.7));
+    const y = height * (.77 - age * .74);
+    const radius = .85 + i % 4 * .28;
     context.globalAlpha = Math.sin(Math.PI * age) * .85;
     context.fillStyle = i % 4 === 0 ? "#e85821" : "#f89330";
     context.beginPath();
@@ -1249,23 +1238,18 @@ function setUpVisualEffects() {
   const root = document.documentElement;
   const button = $("visualEffects");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const edges = Array.from(document.querySelectorAll(".side-flames"), (canvas, index) => ({
-    canvas, context: canvas.getContext("2d"), reverse: index === 1,
-  })).filter(edge => edge.context);
+  const canvas = $("leaderboardFlames");
+  const scene = { context: canvas.getContext("2d"), width: 0, height: 0, scale: 1 };
   let playing = !reducedMotion.matches;
   let frame;
   let lastDraw = 0;
   let seconds = .7;
 
-  function draw() {
-    for (const edge of edges) drawSideFlames(edge, seconds);
-  }
-
   function animate(now) {
     if (now - lastDraw >= 30) {
       seconds += Math.min(now - lastDraw, 50) / 1000;
       lastDraw = now;
-      draw();
+      drawLeaderboardFlames(scene, seconds);
     }
     frame = requestAnimationFrame(animate);
   }
@@ -1274,21 +1258,19 @@ function setUpVisualEffects() {
     cancelAnimationFrame(frame);
     root.classList.toggle("effects-playing", playing);
     button.textContent = playing ? "Pause effects" : "Resume effects";
-    if (playing && !document.hidden && edges.some(edge => edge.width > 0)) {
+    if (playing && !document.hidden && scene.context && scene.width > 0) {
       lastDraw = performance.now();
       frame = requestAnimationFrame(animate);
     }
   }
 
   function resize() {
-    for (const edge of edges) {
-      edge.width = edge.canvas.clientWidth;
-      edge.height = edge.canvas.clientHeight;
-      edge.scale = Math.min(window.devicePixelRatio || 1, 2);
-      edge.canvas.width = Math.ceil(edge.width * edge.scale);
-      edge.canvas.height = Math.ceil(edge.height * edge.scale);
-    }
-    draw();
+    scene.width = canvas.clientWidth;
+    scene.height = canvas.clientHeight;
+    scene.scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.ceil(scene.width * scene.scale);
+    canvas.height = Math.ceil(scene.height * scene.scale);
+    drawLeaderboardFlames(scene, seconds);
     refreshAnimation();
   }
 
@@ -1301,7 +1283,7 @@ function setUpVisualEffects() {
     playing = !reducedMotion.matches;
     refreshAnimation();
   });
-  window.addEventListener("resize", resize);
+  new ResizeObserver(resize).observe(canvas);
   document.addEventListener("visibilitychange", refreshAnimation);
   resize();
 }
