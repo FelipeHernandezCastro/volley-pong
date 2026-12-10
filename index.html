@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; isolation: isolate; }
 button, select, input { color: inherit; font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .6; }
@@ -53,6 +53,10 @@ progress::-moz-progress-bar { background: var(--lime); }
 .court-lines::after { inset: 50% 0 auto; border: 0; border-top: 2px solid #c4e5b264; }
 .court-ball { position: absolute; top: var(--ball-top); right: var(--ball-right); width: var(--ball-size); height: var(--ball-size); border-radius: 50%; background: radial-gradient(circle at 33% 28%, #eeffbc, var(--lime) 54%, #9cc248 100%); box-shadow: 15px 18px 0 #12221e55; }
 .court-ball::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border-block: 2px solid #4c692859; transform: rotate(-26deg); }
+.side-flames { position: fixed; bottom: 0; width: clamp(32px, calc((100vw - 1152px) / 2), 176px); height: clamp(16rem, 65vh, 36rem); z-index: -1; pointer-events: none; }
+.side-flames.left-edge { left: 0; mask-image: linear-gradient(to right, #000 74%, transparent); }
+.side-flames.right-edge { right: 0; mask-image: linear-gradient(to left, #000 74%, transparent); }
+@media (max-width: 840px) { .side-flames { display: none; } }
 .court-burst { position: absolute; top: calc(var(--ball-top) + var(--ball-size) / 2); right: calc(var(--ball-right) + var(--ball-size) / 2); width: 0; height: 0; }
 .court-burst::before, .court-burst::after { content: ""; position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
 .court-burst::before { width: calc(var(--ball-size) + 148px); aspect-ratio: 1; background: radial-gradient(circle, #ffe58f80, #ff982838 41%, transparent 68%); }
@@ -232,9 +236,14 @@ dialog::backdrop { background: #10231cb0; }
   .top-actions { gap: 6px; }
   .top-actions .share { padding-inline: 8px; }
 }
+@media (max-width: 380px) {
+  .hero-copy .eyebrow { display: inline-block; max-width: calc(100% - 86px); }
+}
 </style>
 </head>
 <body>
+  <canvas class="side-flames left-edge" aria-hidden="true"></canvas>
+  <canvas class="side-flames right-edge" aria-hidden="true"></canvas>
   <header class="masthead">
     <div class="wrap topbar">
       <a class="brand" href="#standings"><span class="mark" aria-hidden="true"></span> Volley Pong</a>
@@ -250,9 +259,9 @@ dialog::backdrop { background: #10231cb0; }
   <main class="wrap">
     <section class="hero" aria-labelledby="title">
       <div class="hero-copy">
-        <span class="eyebrow">DOUBLES TOURNAMENT</span>
+        <span class="eyebrow">World cup championship</span>
         <h1 id="title">Volley Pong</h1>
-        <p>Six players. Rotating partners.</p>
+        <p>One dream. Six Malakas. Only one will be champion.</p>
         <div class="progress-line">
           <progress id="progress" max="45" value="22" aria-label="Matches completed"></progress>
           <span id="progressText">22 of 45 matches played</span>
@@ -1234,22 +1243,80 @@ function drawLeaderboardFlames(scene, seconds) {
   context.globalAlpha = 1;
 }
 
+const flameShapes = [
+  { root: .04, width: .26, height: .92, lean: .19, phase: 1.4 },
+  { root: .31, width: .29, height: 1, lean: -.21, phase: 3.2 },
+  { root: .51, width: .22, height: .62, lean: .13, phase: 5.6 },
+  { root: .70, width: .20, height: .34, lean: -.06, phase: 3.8 },
+  { root: .18, width: .22, height: .70, lean: .16, phase: .5 },
+  { root: .40, width: .19, height: .49, lean: -.06, phase: 2.2 },
+];
+
+function drawSideFlames(edge, seconds) {
+  const { context, width, height, scale, reverse } = edge;
+  if (!width || !height) return;
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.clearRect(0, 0, width, height);
+  if (reverse) {
+    context.translate(width, 0);
+    context.scale(-1, 1);
+  }
+  const reach = Math.min(270, height * .6);
+  const time = seconds + (reverse ? 2.3 : 0);
+  const glow = context.createRadialGradient(width * .12, height, 0, width * .12, height, reach * .94);
+  glow.addColorStop(0, "#ff9b3d9e");
+  glow.addColorStop(.46, "#ff9b3d31");
+  glow.addColorStop(1, "#ff7e2900");
+  context.fillStyle = glow;
+  context.fillRect(0, height - reach, width, reach);
+
+  for (const shape of flameShapes) {
+    const flicker = time * 3.2 + shape.phase;
+    const flameHeight = reach * shape.height * (1 + .09 * Math.sin(flicker) + .045 * Math.sin(flicker * 1.9));
+    const sway = width * (shape.lean + .095 * Math.sin(flicker * .81));
+    const base = width * shape.root;
+    paintFlame(context, base, height + 10, width * shape.width, flameHeight, sway, false);
+    paintFlame(context, base, height + 10, width * shape.width * .54, flameHeight * .68, sway * .7, true);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const age = (i * .618 + time / (2.6 + i % 4 * .42)) % 1;
+    const x = width * (.08 + (i * .37 % .53) + .14 * Math.sin(i + age * 2.7));
+    const y = height - reach * (.17 + age * (1.1 + i % 5 * .12));
+    const radius = 1 + i % 4 * .35;
+    context.globalAlpha = Math.sin(Math.PI * age) * .85;
+    context.fillStyle = i % 4 === 0 ? "#e85821" : "#f89330";
+    context.beginPath();
+    context.ellipse(x, y, radius * .65, radius * (i % 3 === 0 ? 1.9 : 1), .35, 0, 2 * Math.PI);
+    context.fill();
+  }
+  context.globalAlpha = 1;
+}
+
 function setUpVisualEffects() {
   const root = document.documentElement;
   const button = $("visualEffects");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const canvas = $("leaderboardFlames");
-  const scene = { context: canvas.getContext("2d"), width: 0, height: 0, scale: 1 };
+  const sides = Array.from(document.querySelectorAll(".side-flames"), (canvas, index) => ({
+    canvas, paint: drawSideFlames, reverse: index === 1,
+  }));
+  const scenes = [{ canvas: $("leaderboardFlames"), paint: drawLeaderboardFlames }, ...sides]
+    .map(scene => ({ ...scene, context: scene.canvas.getContext("2d"), width: 0, height: 0, scale: 1 }))
+    .filter(scene => scene.context);
   let playing = !reducedMotion.matches;
   let frame;
   let lastDraw = 0;
   let seconds = .7;
 
+  function draw() {
+    for (const scene of scenes) scene.paint(scene, seconds);
+  }
+
   function animate(now) {
     if (now - lastDraw >= 30) {
       seconds += Math.min(now - lastDraw, 50) / 1000;
       lastDraw = now;
-      drawLeaderboardFlames(scene, seconds);
+      draw();
     }
     frame = requestAnimationFrame(animate);
   }
@@ -1258,19 +1325,26 @@ function setUpVisualEffects() {
     cancelAnimationFrame(frame);
     root.classList.toggle("effects-playing", playing);
     button.textContent = playing ? "Pause effects" : "Resume effects";
-    if (playing && !document.hidden && scene.context && scene.width > 0) {
+    if (playing && !document.hidden && scenes.some(scene => scene.width > 0)) {
       lastDraw = performance.now();
       frame = requestAnimationFrame(animate);
     }
   }
 
   function resize() {
-    scene.width = canvas.clientWidth;
-    scene.height = canvas.clientHeight;
-    scene.scale = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.ceil(scene.width * scene.scale);
-    canvas.height = Math.ceil(scene.height * scene.scale);
-    drawLeaderboardFlames(scene, seconds);
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    for (const scene of scenes) {
+      const { canvas } = scene;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      if (width === scene.width && height === scene.height && scale === scene.scale) continue;
+      scene.width = width;
+      scene.height = height;
+      scene.scale = scale;
+      canvas.width = Math.ceil(width * scale);
+      canvas.height = Math.ceil(height * scale);
+    }
+    draw();
     refreshAnimation();
   }
 
@@ -1283,7 +1357,8 @@ function setUpVisualEffects() {
     playing = !reducedMotion.matches;
     refreshAnimation();
   });
-  new ResizeObserver(resize).observe(canvas);
+  const observer = new ResizeObserver(resize);
+  for (const scene of scenes) observer.observe(scene.canvas);
   document.addEventListener("visibilitychange", refreshAnimation);
   resize();
 }
