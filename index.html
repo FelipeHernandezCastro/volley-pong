@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, sans-serif; isolation: isolate; }
 button, select, input { color: inherit; font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .6; }
@@ -47,12 +47,37 @@ progress { appearance: none; border: 0; width: 126px; height: 7px; background: #
 progress::-webkit-progress-bar { background: #ffffff41; }
 progress::-webkit-progress-value { background: var(--lime); border-radius: 999px; }
 progress::-moz-progress-bar { background: var(--lime); }
-.court { position: absolute; inset: 0 0 0 52%; overflow: hidden; background: repeating-linear-gradient(135deg, #ffffff00 0 31px, #ffffff07 32px 33px); }
+.court { --ball-size: 122px; --ball-right: 112px; --ball-top: 44px; position: absolute; inset: 0 0 0 52%; overflow: hidden; background: repeating-linear-gradient(135deg, #ffffff00 0 31px, #ffffff07 32px 33px); }
 .court-lines { position: absolute; width: 380px; height: 184px; top: 37px; right: 23px; border: 2px solid #c4e5b264; transform: rotate(-19deg) skewX(-15deg); border-radius: 12px; }
 .court-lines::before, .court-lines::after { content: ""; position: absolute; top: 0; bottom: 0; inset-inline: 50% auto; border-left: 2px dashed #c4e5b29c; }
 .court-lines::after { inset: 50% 0 auto; border: 0; border-top: 2px solid #c4e5b264; }
-.court-ball { position: absolute; top: 44px; right: 112px; width: 122px; height: 122px; border-radius: 50%; background: radial-gradient(circle at 33% 28%, #eeffbc, var(--lime) 54%, #9cc248 100%); box-shadow: 15px 18px 0 #12221e55; }
+.court-ball { position: absolute; top: var(--ball-top); right: var(--ball-right); width: var(--ball-size); height: var(--ball-size); border-radius: 50%; background: radial-gradient(circle at 33% 28%, #eeffbc, var(--lime) 54%, #9cc248 100%); box-shadow: 15px 18px 0 #12221e55; }
 .court-ball::after { content: ""; position: absolute; inset: 17%; border-radius: 50%; border-block: 2px solid #4c692859; transform: rotate(-26deg); }
+.side-flames { position: fixed; bottom: 0; width: clamp(32px, calc((100vw - 1152px) / 2), 176px); height: clamp(16rem, 65vh, 36rem); z-index: -1; pointer-events: none; }
+.side-flames.left-edge { left: 0; mask-image: linear-gradient(to right, #000 74%, transparent); }
+.side-flames.right-edge { right: 0; mask-image: linear-gradient(to left, #000 74%, transparent); }
+.court-burst { position: absolute; top: calc(var(--ball-top) + var(--ball-size) / 2); right: calc(var(--ball-right) + var(--ball-size) / 2); width: 0; height: 0; }
+.court-burst::before, .court-burst::after { content: ""; position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.court-burst::before { width: calc(var(--ball-size) + 148px); aspect-ratio: 1; background: radial-gradient(circle, #ffe58f80, #ff982838 41%, transparent 68%); }
+.court-burst::after { width: calc(var(--ball-size) + 32px); aspect-ratio: 1; border: 1px solid #ffc373; opacity: .28; box-shadow: 0 0 18px #ffa63c44; }
+.court-spark { position: absolute; transform: rotate(var(--angle)); }
+.court-spark::before { content: ""; display: block; width: var(--length); height: 2px; opacity: .72; border-radius: 100%; transform: translateX(calc(var(--ball-size) / 2 + var(--offset))); background: linear-gradient(90deg, transparent, #ff7636 52%, #ffe9a9); box-shadow: 2px 0 8px #ff8f3a99; }
+.effects-playing .court-spark::before { animation: spark-trail 4.8s var(--delay) infinite; }
+.effects-playing .court-burst::after { animation: burst-ring 4.8s infinite; }
+.effects-toggle { position: absolute; right: 13px; bottom: 13px; z-index: 1; padding: 5px 8px; border: 1px solid #dceac376; border-radius: 7px; background: #142d23; color: #f0f3e5; font-size: .75rem; font-weight: 650; }
+.effects-toggle:focus-visible { outline-color: #f8d19a; }
+@keyframes spark-trail {
+  0%, 12% { opacity: .28; transform: translateX(calc(var(--ball-size) / 2 + var(--offset))) scaleX(.7); }
+  32% { opacity: .95; }
+  62% { opacity: .38; transform: translateX(calc(var(--ball-size) / 2 + var(--offset) + 32px)) scaleX(1.35); }
+  75%, 100% { opacity: 0; transform: translateX(calc(var(--ball-size) / 2 + var(--offset) + 46px)) scaleX(.6); }
+}
+@keyframes burst-ring {
+  0%, 13% { opacity: 0; transform: translate(-50%, -50%) scale(.9); }
+  30% { opacity: .55; }
+  75%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.68); }
+}
+@media (max-width: 840px) { .side-flames { display: none; } }
 .tabs { display: flex; gap: 23px; align-items: center; border-bottom: 1px solid #cdd8cb; margin: 14px 0 22px; }
 .tabs a { text-decoration: none; color: var(--muted); font-weight: 720; padding: 13px 2px 11px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .tabs a[aria-current="page"] { color: var(--green); border-color: #39744d; }
@@ -132,14 +157,14 @@ dialog::backdrop { background: #10231cb0; }
 @media (max-width: 900px) {
   .standings-grid { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); }
   .optional { display: none; }
-  .court-ball { right: 70px; }
+  .court { --ball-right: 70px; }
 }
 @media (max-width: 680px) {
   .wrap { width: calc(100% - 30px); }
   .hero { margin-top: 17px; min-height: 205px; padding: 26px 22px; }
-  .court { opacity: .5; }
-  .court-ball { right: 9px; top: 27px; width: 81px; height: 81px; }
+  .court { --ball-size: 81px; --ball-right: 9px; --ball-top: 27px; opacity: .6; }
   .court-lines { right: -51px; }
+  .effects-toggle { top: 11px; right: 11px; bottom: auto; }
   .tabs { gap: 13px; flex-wrap: wrap; font-size: .875rem; }
   .standings-grid { grid-template-columns: minmax(0,1fr); }
   .panel-title { padding-inline: 13px; }
@@ -211,6 +236,8 @@ dialog::backdrop { background: #10231cb0; }
 </style>
 </head>
 <body>
+  <canvas class="side-flames left-edge" aria-hidden="true"></canvas>
+  <canvas class="side-flames right-edge" aria-hidden="true"></canvas>
   <header class="masthead">
     <div class="wrap topbar">
       <a class="brand" href="#standings"><span class="mark" aria-hidden="true"></span> Volley Pong</a>
@@ -234,7 +261,23 @@ dialog::backdrop { background: #10231cb0; }
           <span id="progressText">22 of 45 matches played</span>
         </div>
       </div>
-      <div class="court" aria-hidden="true"><div class="court-lines"></div><div class="court-ball"></div></div>
+      <div class="court" aria-hidden="true">
+        <div class="court-lines"></div>
+        <div class="court-burst">
+          <i class="court-spark" style="--angle:8deg; --length:19px; --offset:24px; --delay:-.23s"></i>
+          <i class="court-spark" style="--angle:39deg; --length:11px; --offset:12px; --delay:-.17s"></i>
+          <i class="court-spark" style="--angle:74deg; --length:25px; --offset:17px; --delay:-.45s"></i>
+          <i class="court-spark" style="--angle:115deg; --length:15px; --offset:25px; --delay:-.1s"></i>
+          <i class="court-spark" style="--angle:151deg; --length:30px; --offset:17px; --delay:-.31s"></i>
+          <i class="court-spark" style="--angle:181deg; --length:12px; --offset:31px; --delay:-.12s"></i>
+          <i class="court-spark" style="--angle:211deg; --length:23px; --offset:13px; --delay:-.35s"></i>
+          <i class="court-spark" style="--angle:247deg; --length:14px; --offset:18px; --delay:-.28s"></i>
+          <i class="court-spark" style="--angle:278deg; --length:24px; --offset:13px; --delay:-.42s"></i>
+          <i class="court-spark" style="--angle:332deg; --length:17px; --offset:28px; --delay:-.2s"></i>
+        </div>
+        <div class="court-ball"></div>
+      </div>
+      <button id="visualEffects" class="effects-toggle" type="button" hidden>Pause effects</button>
     </section>
     <nav class="tabs" aria-label="Tournament views">
       <a href="#standings" data-view="standings">Standings</a>
@@ -1129,6 +1172,141 @@ function setUpMusic() {
 }
 
 setUpMusic();
+
+function paintFlame(context, baseX, baseY, width, height, sway, inner) {
+  const tip = baseX + sway;
+  const color = context.createLinearGradient(0, baseY - height, 0, baseY);
+  color.addColorStop(0, inner ? "#ffb22d00" : "#db421829");
+  color.addColorStop(.36, inner ? "#ffbd40df" : "#f36024db");
+  color.addColorStop(.72, inner ? "#ffe57bd9" : "#ff8b28ed");
+  color.addColorStop(1, inner ? "#fff3b2" : "#ffbe44");
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(baseX - width, baseY);
+  context.bezierCurveTo(baseX - width * 1.2, baseY - height * .28,
+    tip - width * .7, baseY - height * .55, tip - width * .27, baseY - height * .72);
+  context.bezierCurveTo(tip + width * .13, baseY - height * .86,
+    tip - width * .2, baseY - height * .94, tip, baseY - height);
+  context.bezierCurveTo(tip + width * .27, baseY - height * .82,
+    tip + width * .64, baseY - height * .74, baseX + width * .48, baseY - height * .56);
+  context.bezierCurveTo(baseX + width * .18, baseY - height * .39,
+    baseX + width * 1.27, baseY - height * .24, baseX + width, baseY);
+  context.closePath();
+  context.fill();
+}
+
+const flameShapes = [
+  { root: .04, width: .26, height: .92, lean: .19, phase: 1.4 },
+  { root: .31, width: .29, height: 1, lean: -.21, phase: 3.2 },
+  { root: .51, width: .22, height: .62, lean: .13, phase: 5.6 },
+  { root: .70, width: .20, height: .34, lean: -.06, phase: 3.8 },
+  { root: .18, width: .22, height: .70, lean: .16, phase: .5 },
+  { root: .40, width: .19, height: .49, lean: -.06, phase: 2.2 },
+];
+
+function drawSideFlames(edge, seconds) {
+  const { context, width, height, scale, reverse } = edge;
+  if (!width || !height) return;
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.clearRect(0, 0, width, height);
+  if (reverse) {
+    context.translate(width, 0);
+    context.scale(-1, 1);
+  }
+  const reach = Math.min(270, height * .6);
+  const time = seconds + (reverse ? 2.3 : 0);
+  const glow = context.createRadialGradient(width * .12, height, 0, width * .12, height, reach * .94);
+  glow.addColorStop(0, "#ff9b3d9e");
+  glow.addColorStop(.46, "#ff9b3d31");
+  glow.addColorStop(1, "#ff7e2900");
+  context.fillStyle = glow;
+  context.fillRect(0, height - reach, width, reach);
+
+  for (const shape of flameShapes) {
+    const flicker = time * 3.2 + shape.phase;
+    const flameHeight = reach * shape.height * (1 + .09 * Math.sin(flicker) + .045 * Math.sin(flicker * 1.9));
+    const sway = width * (shape.lean + .095 * Math.sin(flicker * .81));
+    const base = width * shape.root;
+    paintFlame(context, base, height + 10, width * shape.width, flameHeight, sway, false);
+    paintFlame(context, base, height + 10, width * shape.width * .54, flameHeight * .68, sway * .7, true);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const age = (i * .618 + time / (2.6 + i % 4 * .42)) % 1;
+    const x = width * (.08 + (i * .37 % .53) + .14 * Math.sin(i + age * 2.7));
+    const y = height - reach * (.17 + age * (1.1 + i % 5 * .12));
+    const radius = 1 + i % 4 * .35;
+    context.globalAlpha = Math.sin(Math.PI * age) * .85;
+    context.fillStyle = i % 4 === 0 ? "#e85821" : "#f89330";
+    context.beginPath();
+    context.ellipse(x, y, radius * .65, radius * (i % 3 === 0 ? 1.9 : 1), .35, 0, 2 * Math.PI);
+    context.fill();
+  }
+  context.globalAlpha = 1;
+}
+
+function setUpVisualEffects() {
+  const root = document.documentElement;
+  const button = $("visualEffects");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const edges = Array.from(document.querySelectorAll(".side-flames"), (canvas, index) => ({
+    canvas, context: canvas.getContext("2d"), reverse: index === 1,
+  })).filter(edge => edge.context);
+  let playing = !reducedMotion.matches;
+  let frame;
+  let lastDraw = 0;
+  let seconds = .7;
+
+  function draw() {
+    for (const edge of edges) drawSideFlames(edge, seconds);
+  }
+
+  function animate(now) {
+    if (now - lastDraw >= 30) {
+      seconds += Math.min(now - lastDraw, 50) / 1000;
+      lastDraw = now;
+      draw();
+    }
+    frame = requestAnimationFrame(animate);
+  }
+
+  function refreshAnimation() {
+    cancelAnimationFrame(frame);
+    root.classList.toggle("effects-playing", playing);
+    button.textContent = playing ? "Pause effects" : "Resume effects";
+    if (playing && !document.hidden && edges.some(edge => edge.width > 0)) {
+      lastDraw = performance.now();
+      frame = requestAnimationFrame(animate);
+    }
+  }
+
+  function resize() {
+    for (const edge of edges) {
+      edge.width = edge.canvas.clientWidth;
+      edge.height = edge.canvas.clientHeight;
+      edge.scale = Math.min(window.devicePixelRatio || 1, 2);
+      edge.canvas.width = Math.ceil(edge.width * edge.scale);
+      edge.canvas.height = Math.ceil(edge.height * edge.scale);
+    }
+    draw();
+    refreshAnimation();
+  }
+
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    playing = !playing;
+    refreshAnimation();
+  });
+  reducedMotion.addEventListener("change", () => {
+    playing = !reducedMotion.matches;
+    refreshAnimation();
+  });
+  window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", refreshAnimation);
+  resize();
+}
+
+setUpVisualEffects();
 </script>
 </body>
 </html>
