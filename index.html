@@ -288,8 +288,8 @@ dialog::backdrop { background: #090f1ccc; }
         <span class="finale-script">Grand Finale</span>
         <p>Six Malakes. One dream. Only one will be champion.</p>
         <div class="progress-line">
-          <progress id="progress" max="45" value="34" aria-label="Matches completed"></progress>
-          <span id="progressText">34 of 45 matches played</span>
+          <progress id="progress" max="45" value="35" aria-label="Matches completed"></progress>
+          <span id="progressText">35 of 45 matches played</span>
           <a class="final-day-link" href="#upcoming/day-4">Final day schedule · <time datetime="2026-12-11T14:00:00+01:00">2:00 PM CET</time><span aria-hidden="true">›</span></a>
         </div>
       </div>
@@ -461,16 +461,23 @@ const officialScores = {
   // Day 3, in play order.
   2: [11, 9], 20: [4, 11], 36: [12, 10], 23: [3, 11], 31: [11, 3], 24: [8, 11],
   10: [11, 3], 40: [3, 11], 29: [10, 12], 15: [8, 11], 11: [4, 11], 41: [15, 13],
+  // Day 4, in play order.
+  22: [14, 12],
 };
 
 const dayThree = {
   date: "2026-12-10",
   fixtures: [2, 20, 36, 23, 31, 24, 10, 40, 29, 15, 11, 41],
 };
+const dayFour = {
+  date: "2026-12-11",
+  fixtures: [22, 12, 27, 42, 3, 45, 5, 13, 21, 35, 39],
+};
 const matchDays = [
   { date: "2026-12-08", fixtures: [4, 6, 7, 8, 17, 25, 28, 30, 32, 33, 34, 38] },
   { date: "2026-12-09", fixtures: [1, 9, 14, 16, 18, 19, 26, 37, 43, 44] },
   dayThree,
+  dayFour,
 ].map((entry, index) => ({ ...entry, day: index + 1 }));
 const dayByFixture = new Map(matchDays.flatMap(entry => entry.fixtures.map(id => [id, entry])));
 const playOrderByFixture = new Map(matchDays.flatMap(entry => entry.fixtures).map((id, index) => [id, index + 1]));
@@ -875,11 +882,10 @@ const upcomingSessions = [
     note: "Felipe’s six games are first. Javier plays in all 12.",
   },
   {
+    ...dayFour,
     day: 4,
-    date: "2026-12-11",
     startsAt: "2026-12-11T14:00:00+01:00",
     startTimeLabel: "2:00 PM CET",
-    fixtures: [22, 12, 27, 42, 3, 45, 5, 13, 21, 35, 39],
     note: "Ethan and Felipe face each other in Games 7, 10 and 11.",
   },
 ];
@@ -1119,7 +1125,7 @@ if (local) {
   loadLocalScores();
   $("storageNote").textContent = "Scores are saved in this browser.";
 } else if (!hosted) {
-  $("storageNote").textContent = "Scores from the 8–10 December tournament sheets.";
+  $("storageNote").textContent = "Scores through 11 December 2026.";
 }
 window.addEventListener("hashchange", showView);
 showView();
